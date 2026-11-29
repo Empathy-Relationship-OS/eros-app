@@ -6,7 +6,9 @@ import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
+import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
+import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 
 /// Screen for entering payment details and completing purchase
 class PaymentScreen extends ConsumerStatefulWidget {
@@ -22,6 +24,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final purchaseState = ref.watch(purchaseProvider);
+    final currency = ref.watch(walletCurrencyProvider);
 
     // Listen for purchase completion or failure
     ref.listen<PurchaseState>(purchaseProvider, (previous, current) {
@@ -90,7 +93,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             children: [
                               Text('Total', style: textTheme.headlineMedium),
                               Text(
-                                purchaseState.selectedPackage?.formattedPrice ?? '£0.00',
+                                purchaseState.selectedPackage?.formattedPriceIn(currency) ?? formatMoney(0, currency),
                                 style: textTheme.displaySmall?.copyWith(
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
@@ -197,7 +200,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               child: SafeArea(
                 top: false,
                 child: AppButton(
-                  label: 'Pay ${purchaseState.selectedPackage?.formattedPrice ?? '£0.00'}',
+                  label: 'Pay ${purchaseState.selectedPackage?.formattedPriceIn(currency) ?? formatMoney(0, currency)}',
                   loading: purchaseState.isProcessing,
                   onPressed: _isCardComplete ? _handlePayment : null,
                 ),

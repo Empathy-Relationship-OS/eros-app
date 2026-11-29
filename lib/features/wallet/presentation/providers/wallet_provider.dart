@@ -346,6 +346,12 @@ final walletBalanceProvider =
   return WalletBalanceNotifier(repository);
 });
 
+/// The wallet's currency code ("GBP", "USD"), or null until the balance has loaded. Prices show
+/// in it: a US wallet is in dollars (backend go-live #363). Null shows pounds.
+final walletCurrencyProvider = Provider<String?>((ref) {
+  return ref.watch(walletBalanceProvider.select((state) => state.balance?.currency));
+});
+
 /// Provider for transaction history state
 final transactionHistoryProvider = StateNotifierProvider<
     TransactionHistoryNotifier, TransactionHistoryState>((ref) {

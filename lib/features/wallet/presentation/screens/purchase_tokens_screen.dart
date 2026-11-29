@@ -6,6 +6,7 @@ import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
+import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 import 'package:eros_app/features/wallet/presentation/screens/payment_screen.dart';
 
 /// Screen for selecting a token package to purchase
@@ -15,6 +16,7 @@ class PurchaseTokensScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final purchaseState = ref.watch(purchaseProvider);
+    final currency = ref.watch(walletCurrencyProvider);
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -56,6 +58,7 @@ class PurchaseTokensScreen extends ConsumerWidget {
                         child: _PackageCard(
                           package: package,
                           isSelected: isSelected,
+                          currency: currency,
                           onTap: () {
                             ref.read(purchaseProvider.notifier).selectPackage(package);
                           },
@@ -134,7 +137,7 @@ class PurchaseTokensScreen extends ConsumerWidget {
                 top: false,
                 child: AppButton(
                   label: purchaseState.selectedPackage != null
-                      ? 'Continue to payment (${purchaseState.selectedPackage!.formattedPrice})'
+                      ? 'Continue to payment (${purchaseState.selectedPackage!.formattedPriceIn(currency)})'
                       : 'Continue to payment',
                   onPressed:
                       purchaseState.canProceed ? () => _handleContinue(context, ref) : null,
@@ -184,10 +187,14 @@ class _PackageCard extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// The wallet's currency code, which the price shows in.
+  final String? currency;
+
   const _PackageCard({
     required this.package,
     required this.isSelected,
     required this.onTap,
+    required this.currency,
   });
 
   @override
@@ -246,13 +253,13 @@ class _PackageCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          package.formattedPrice,
+                          package.formattedPriceIn(currency),
                           style: textTheme.displaySmall?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         Text(
-                          '${package.formattedPricePerToken}/token',
+                          '${package.formattedPricePerTokenIn(currency)}/token',
                           style: textTheme.bodySmall,
                         ),
                       ],

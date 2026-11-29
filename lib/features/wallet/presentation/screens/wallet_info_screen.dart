@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 import 'package:eros_app/features/wallet/presentation/widgets/wallet_copy.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 
 /// Wallet Info Screen - Explains how tokens work
-class WalletInfoScreen extends StatelessWidget {
+class WalletInfoScreen extends ConsumerWidget {
   const WalletInfoScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(walletCurrencyProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Date tokens, explained')),
       body: SingleChildScrollView(
@@ -23,7 +26,7 @@ class WalletInfoScreen extends StatelessWidget {
               items: [
                 _InfoItem(
                   icon: Icons.local_drink_outlined,
-                  text: WalletCopy.singleTokenPrice,
+                  text: WalletCopy.singleTokenPrice(currency),
                 ),
                 _InfoItem(
                   icon: Icons.local_bar_outlined,

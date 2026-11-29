@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
+import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 import 'package:eros_app/features/wallet/presentation/screens/purchase_tokens_screen.dart';
 import 'package:eros_app/features/wallet/presentation/screens/payment_screen.dart';
 import 'package:eros_app/features/wallet/presentation/widgets/wallet_copy.dart';
@@ -35,6 +36,7 @@ void main() {
           ProviderScope(
             overrides: [
               purchaseProvider.overrideWith((ref) => mockNotifier),
+              walletCurrencyProvider.overrideWithValue('GBP'),
             ],
             child: const MaterialApp(
               home: PurchaseTokensScreen(),
@@ -82,6 +84,7 @@ void main() {
           ProviderScope(
             overrides: [
               purchaseProvider.overrideWith((ref) => mockNotifier),
+              walletCurrencyProvider.overrideWithValue('GBP'),
             ],
             child: const MaterialApp(
               home: PurchaseTokensScreen(),
@@ -130,6 +133,7 @@ void main() {
           ProviderScope(
             overrides: [
               purchaseProvider.overrideWith((ref) => mockNotifier),
+              walletCurrencyProvider.overrideWithValue('GBP'),
             ],
             child: const MaterialApp(
               home: PurchaseTokensScreen(),
@@ -167,6 +171,7 @@ void main() {
           ProviderScope(
             overrides: [
               purchaseProvider.overrideWith((ref) => mockNotifier),
+              walletCurrencyProvider.overrideWithValue('GBP'),
             ],
             child: const MaterialApp(
               home: PurchaseTokensScreen(),
@@ -200,6 +205,7 @@ void main() {
           ProviderScope(
             overrides: [
               purchaseProvider.overrideWith((ref) => mockNotifier),
+              walletCurrencyProvider.overrideWithValue('GBP'),
             ],
             child: const MaterialApp(
               home: PurchaseTokensScreen(),
@@ -231,6 +237,7 @@ void main() {
             purchaseProvider.overrideWith(
               (ref) => _MockPurchaseNotifier(initialState: const PurchaseState()),
             ),
+            walletCurrencyProvider.overrideWithValue('GBP'),
           ],
           child: const MaterialApp(home: PurchaseTokensScreen()),
         ),
@@ -240,6 +247,78 @@ void main() {
       expect(find.text(WalletCopy.acceptTerms), findsOneWidget);
       expect(find.textContaining('within 14 days'), findsOneWidget);
       expect(find.textContaining('non-refundable'), findsNothing);
+    });
+  });
+
+  group('PurchaseTokensScreen - prices in the wallet currency', () {
+    Future<void> pumpPackages(WidgetTester tester, String? currency, {TokenPackageType? selected}) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            purchaseProvider.overrideWith(
+              (ref) => _MockPurchaseNotifier(
+                initialState: PurchaseState(selectedPackage: selected, acceptedTerms: true),
+              ),
+            ),
+            walletCurrencyProvider.overrideWithValue(currency),
+          ],
+          child: const MaterialApp(home: PurchaseTokensScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a USD wallet sees dollar prices and no pounds', (WidgetTester tester) async {
+      await pumpPackages(tester, 'USD', selected: TokenPackageType.popular);
+
+      expect(find.text('\$20.00'), findsOneWidget);
+      expect(find.text('\$6.67/token'), findsOneWidget);
+      expect(find.textContaining('Continue to payment (\$20.00)'), findsOneWidget);
+      expect(find.textContaining('£'), findsNothing);
+    });
+
+    testWidgets('a GBP wallet still sees pound prices', (WidgetTester tester) async {
+      await pumpPackages(tester, 'GBP', selected: TokenPackageType.popular);
+
+      expect(find.text('£20.00'), findsOneWidget);
+      expect(find.textContaining('Continue to payment (£20.00)'), findsOneWidget);
+      expect(find.textContaining('\$'), findsNothing);
+    });
+
+    testWidgets('before the balance loads, prices show in pounds', (WidgetTester tester) async {
+      await pumpPackages(tester, null);
+
+      expect(find.text('£7.00'), findsOneWidget);
+    });
+
+    testWidgets('the payment screen total is in the wallet currency', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            purchaseProvider.overrideWith(
+              (ref) => _MockPurchaseNotifier(
+                initialState: const PurchaseState(
+                  selectedPackage: TokenPackageType.mega,
+                  acceptedTerms: true,
+                  step: PurchaseFlowStep.enterPayment,
+                ),
+              ),
+            ),
+            walletCurrencyProvider.overrideWithValue('USD'),
+          ],
+          child: const MaterialApp(home: PaymentScreen()),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('\$45.00'), findsOneWidget);
+      expect(find.textContaining('£'), findsNothing);
     });
   });
 }
