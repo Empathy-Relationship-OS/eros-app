@@ -1,6 +1,19 @@
 /// Wallet-related data models matching backend DTOs
 library;
 
+/// [amount] (in whole units) with its currency's symbol: "£20.00", "$20.00", "€20.00", or
+/// "20.00 CAD" for any other code. No currency is pounds, the backend's default wallet currency.
+String formatMoney(double amount, String? currency) {
+  final value = amount.toStringAsFixed(2);
+  final code = currency?.toUpperCase();
+  return switch (code) {
+    null || 'GBP' => '£$value',
+    'USD' => '\$$value',
+    'EUR' => '€$value',
+    _ => '$value $code',
+  };
+}
+
 /// Token package types - matches backend
 enum TokenPackageType {
   starter,
@@ -22,25 +35,26 @@ enum TokenPackageType {
     }
   }
 
-  /// Price in pence
-  int get priceInPence {
+  /// Price in the smallest unit of the wallet's currency: pence for GBP, cents for USD. A US pack
+  /// costs the same number of dollars as its UK pack costs in pounds (backend `TokenPackage`).
+  int get priceInMinorUnits {
     switch (this) {
       case TokenPackageType.starter:
-        return 700; // £7.00
+        return 700; // £7.00 / $7.00
       case TokenPackageType.popular:
-        return 2000; // £20.00
+        return 2000; // £20.00 / $20.00
       case TokenPackageType.premium:
-        return 3250; // £32.50
+        return 3250; // £32.50 / $32.50
       case TokenPackageType.mega:
-        return 4500; // £45.00
+        return 4500; // £45.00 / $45.00
     }
   }
 
-  /// Price in pounds
-  double get priceInPounds => priceInPence / 100;
+  /// Price in whole units of the wallet's currency (pounds or dollars).
+  double get price => priceInMinorUnits / 100;
 
-  /// Price per token
-  double get pricePerToken => priceInPounds / tokens;
+  /// Price per token, in whole units of the wallet's currency.
+  double get pricePerToken => price / tokens;
 
   /// Display name
   String get displayName {
@@ -56,11 +70,11 @@ enum TokenPackageType {
     }
   }
 
-  /// Formatted price
-  String get formattedPrice => '£${priceInPounds.toStringAsFixed(2)}';
+  /// The price in [currency], the wallet's currency code ("£20.00", "$20.00").
+  String formattedPriceIn(String? currency) => formatMoney(price, currency);
 
-  /// Formatted price per token
-  String get formattedPricePerToken => '£${pricePerToken.toStringAsFixed(2)}';
+  /// The price per token in [currency] ("£6.67", "$6.67").
+  String formattedPricePerTokenIn(String? currency) => formatMoney(pricePerToken, currency);
 
   /// What this package saves against buying its tokens one at a time, as a whole percent.
   int get savingPercent {
@@ -286,14 +300,7 @@ class Transaction {
   /// The money paid, in the currency it was paid in ("£20.00", "$27.00"), if any was.
   String? get formattedMoneyAmount {
     if (amountPaid == null) return null;
-    final value = (amountPaid! / 100).toStringAsFixed(2);
-    final currency = paymentCurrency?.toUpperCase();
-    return switch (currency) {
-      null || 'GBP' => '£$value',
-      'USD' => '\$$value',
-      'EUR' => '€$value',
-      _ => '$value $currency',
-    };
+    return formatMoney(amountPaid! / 100, paymentCurrency);
   }
 
   /// Get display text for the transaction

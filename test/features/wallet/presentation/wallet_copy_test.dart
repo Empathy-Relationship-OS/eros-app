@@ -1,7 +1,9 @@
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/screens/wallet_info_screen.dart';
 import 'package:eros_app/features/wallet/presentation/widgets/wallet_copy.dart';
+import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -19,6 +21,36 @@ void main() {
     });
   });
 
+  group('prices in the wallet currency', () {
+    test('a pack costs the same number of dollars as pounds', () {
+      expect(TokenPackageType.popular.formattedPriceIn('GBP'), '£20.00');
+      expect(TokenPackageType.popular.formattedPriceIn('USD'), '\$20.00');
+      expect(TokenPackageType.premium.formattedPriceIn('usd'), '\$32.50');
+      expect(TokenPackageType.starter.formattedPriceIn(null), '£7.00');
+    });
+
+    test('the single-token line uses the wallet currency', () {
+      expect(WalletCopy.singleTokenPrice('USD'), endsWith('A single token costs \$7.00.'));
+      expect(WalletCopy.singleTokenPrice('GBP'), endsWith('A single token costs £7.00.'));
+    });
+
+    testWidgets('the token explainer shows a US wallet its price in dollars', (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [walletCurrencyProvider.overrideWithValue('USD')],
+          child: const MaterialApp(home: WalletInfoScreen()),
+        ),
+      );
+
+      expect(find.text(WalletCopy.singleTokenPrice('USD')), findsOneWidget);
+      expect(find.textContaining('£'), findsNothing);
+    });
+  });
+
   group('refund wording', () {
     test('every refund line gives the same number of days', () {
       expect(WalletCopy.refundRule, contains('${WalletCopy.refundDays} days'));
@@ -30,7 +62,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(const MaterialApp(home: WalletInfoScreen()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [walletCurrencyProvider.overrideWithValue('GBP')],
+          child: const MaterialApp(home: WalletInfoScreen()),
+        ),
+      );
 
       expect(find.text(WalletCopy.refundRule), findsOneWidget);
       expect(find.text(WalletCopy.packageRefundRule), findsOneWidget);

@@ -85,8 +85,9 @@ class WalletCopy {
   static String get packSaving =>
       'You can save up to ${TokenPackageType.bestSavingPercent}% by buying tokens in a pack.';
 
-  /// "In Muse, you use date tokens to pay for your dates. A single token costs £7.00."
-  static String get singleTokenPrice =>
+  /// "In Muse, you use date tokens to pay for your dates. A single token costs £7.00.", in the
+  /// wallet's [currency].
+  static String singleTokenPrice(String? currency) =>
       'In Muse, you use date tokens to pay for your dates. A single token costs '
-      '${TokenPackageType.starter.formattedPrice}.';
+      '${TokenPackageType.starter.formattedPriceIn(currency)}.';
 }
