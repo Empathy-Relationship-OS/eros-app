@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -7,6 +9,17 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The upload key that signs releases, from android/key.properties. That file and the keystore are
+// never committed: README.md, "Android release signing".
+val uploadKeyFile = rootProject.file("key.properties")
+val uploadKey = Properties().apply {
+    if (uploadKeyFile.exists()) uploadKeyFile.inputStream().use { load(it) }
+}
+
+fun uploadKeyValue(name: String): String =
+    uploadKey.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("android/key.properties has no $name. See README.md, \"Android release signing\".")
 
 android {
     namespace = "com.eros.eros_app"
@@ -33,12 +46,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (uploadKeyFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(uploadKeyValue("storeFile"))
+                storePassword = uploadKeyValue("storePassword")
+                keyAlias = uploadKeyValue("keyAlias")
+                keyPassword = uploadKeyValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the upload key, the debug key: `flutter run --release` works on any machine.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+    }
+}
+
+// A bundle is only for Google Play, which rejects the debug key
+gradle.taskGraph.whenReady {
+    if (!uploadKeyFile.exists() && allTasks.any { it.name == "bundleRelease" }) {
+        throw GradleException(
+            "A Google Play bundle needs the upload key, and android/key.properties doesn't exist. " +
+                "See README.md, \"Android release signing\".",
+        )
     }
 }
 
