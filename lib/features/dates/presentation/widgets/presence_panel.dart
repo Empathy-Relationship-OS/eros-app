@@ -14,6 +14,7 @@ import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/dates/presentation/widgets/deadline_countdown.dart';
 import 'package:eros_app/features/dates/presentation/widgets/push_permission_prompt.dart';
+import 'package:eros_app/features/dates/presentation/widgets/refresh_at.dart';
 
 /// UI-8: the final check, in the date screen's bottom panel from the day before.
 ///
@@ -45,17 +46,21 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
     final presence = ref.watch(presenceProvider(_dateId));
     final status = presence.valueOrNull;
     final partnerName = widget.dateDetail.partnerName;
+    final deadline = widget.dateDetail.presenceDeadline;
     final hint = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
 
     if (_confirmed || (status != null && status.me(widget.currentUid).confirmed)) {
-      return Text(
+      final waiting = Text(
         DatesCopy.presenceConfirmedWaiting(partnerName),
         style: hint,
         textAlign: TextAlign.center,
       );
+      // The partner may miss the deadline, which cancels the date.
+      return deadline == null
+          ? waiting
+          : RefreshAt(time: deadline, onReached: _refresh, child: waiting);
     }
 
-    final deadline = widget.dateDetail.presenceDeadline;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

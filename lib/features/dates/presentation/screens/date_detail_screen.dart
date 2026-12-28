@@ -27,6 +27,7 @@ import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_men
 import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/presence_panel.dart';
+import 'package:eros_app/features/dates/presentation/widgets/refresh_at.dart';
 import 'package:eros_app/features/dates/presentation/screens/availability_picker_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/deposit_sheet.dart';
 import 'package:eros_app/features/dates/presentation/screens/venue_ranking_screen.dart';
@@ -481,10 +482,14 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
       case DateState.booked:
         final opensAt = dateDetail.presenceOpensAt;
         if (opensAt == null) return const SizedBox.shrink();
-        return Text(
-          DatesCopy.presenceOpens(DateFormats.formatDateTime(opensAt)),
-          style: _hintStyle(context),
-          textAlign: TextAlign.center,
+        return RefreshAt(
+          time: opensAt,
+          onReached: () => ref.read(dateDetailProvider(widget.dateId).notifier).refresh(),
+          child: Text(
+            DatesCopy.presenceOpens(DateFormats.formatDateTime(opensAt)),
+            style: _hintStyle(context),
+            textAlign: TextAlign.center,
+          ),
         );
 
       case DateState.awaitingPresenceConfirmation:

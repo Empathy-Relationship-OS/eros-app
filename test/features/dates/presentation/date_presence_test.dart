@@ -26,10 +26,13 @@ const _presenceRequest = 'GET /dates/7/presence-status';
 /// not only in a widget of its own.
 void main() {
   late SharedPreferences prefs;
-  // Inside the 24 hours in which people confirm.
-  final start = ServerClock.instance.now().toUtc().add(const Duration(hours: 20));
+  late DateTime start;
+
+  tearDown(ServerClock.instance.reset);
 
   setUp(() async {
+    // Inside the 24 hours in which people confirm.
+    start = ServerClock.instance.now().add(const Duration(hours: 20));
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
   });
@@ -50,9 +53,22 @@ void main() {
         'user2': {'userId': 'user2', 'confirmed': partner},
       };
 
-  FakeSafetyApi apiFor(String state, {bool me = false, bool partner = false}) =>
-      wallApi(date: dateJson(state), status: statusJson('VERIFIED'))
-        ..responses[_presenceRequest] = presenceJson(me: me, partner: partner);
+  FakeSafetyApi apiFor(String state, {bool me = false, bool partner = false, Duration? startsIn}) {
+    if (startsIn != null) start = ServerClock.instance.now().add(startsIn);
+    return wallApi(date: dateJson(state), status: statusJson('VERIFIED'))
+      ..responses[_presenceRequest] = presenceJson(me: me, partner: partner);
+  }
+
+  /// Moves the server's clock and the timers on together.
+  Future<void> passTime(WidgetTester tester, Duration duration) async {
+    ServerClock.instance.updateFromHeaders(
+      serverTime: ServerClock.instance.now().add(duration).toIso8601String(),
+      offsetSeconds: null,
+      receivedAt: DateTime.now().toUtc(),
+    );
+    await tester.pump(duration);
+    await tester.pumpAndSettle();
+  }
 
   Future<void> pumpDate(WidgetTester tester, FakeSafetyApi api) async {
     tallScreen(tester);
@@ -151,6 +167,24 @@ void main() {
       expect(tester.widget<AppButton>(button).loading, isFalse);
     });
 
+    testWidgets('first, then the partner misses the deadline: the open screen shows it',
+        (tester) async {
+      final api = apiFor(
+        'AWAITING_PRESENCE_CONFIRMATION',
+        me: true,
+        startsIn: const Duration(hours: 3, seconds: 30),
+      );
+      await pumpDate(tester, api);
+      final reads = count(api, dateRequest);
+      api.responses[dateRequest] = dateJson('CANCELLED');
+
+      await tester.pump(const Duration(seconds: 20));
+      expect(count(api, dateRequest), reads);
+      await passTime(tester, const Duration(minutes: 1));
+
+      expect(find.text(DatesCopy.cancelledHeading), findsOneWidget);
+    });
+
     testWidgets('too late shows where the date is now', (tester) async {
       final api = apiFor('AWAITING_PRESENCE_CONFIRMATION')
         ..responses[_confirmRequest] = const ConflictException('Date is in CANCELLED state.');
@@ -180,6 +214,21 @@ void main() {
       expect(button, findsNothing);
       // Once, not in the header as well.
       expect(find.text('£££'), findsOneWidget);
+    });
+
+    testWidgets('left open, gets the button when confirming opens, even after a failed refresh',
+        (tester) async {
+      final api = apiFor('BOOKED', startsIn: const Duration(hours: 24, seconds: 30));
+      await pumpDate(tester, api);
+      api.responses[dateRequest] = const NetworkException('offline');
+      await passTime(tester, const Duration(minutes: 1));
+      expect(button, findsNothing);
+      expect(find.text(DatesCopy.bookedPill), findsOneWidget);
+
+      api.responses[dateRequest] = dateJson('AWAITING_PRESENCE_CONFIRMATION');
+      await passTime(tester, const Duration(minutes: 1));
+
+      expect(button, findsOneWidget);
     });
 
     testWidgets('stays on screen while confirming and once both have', (tester) async {
