@@ -73,6 +73,11 @@ flutter build ios
 flutter build ipa  # For App Store
 ```
 
+**iOS:** the app needs iOS 15 or later, the oldest version Xcode 27 builds for. After adding or
+upgrading a plugin with iOS code, build for iOS once and commit `ios/Podfile.lock` with it.
+`flutter run` works on simulators, but `flutter build ios --simulator` fails with Flutter 3.41.6 and
+Xcode 27 ("does not contain architectures"), because it builds for Intel as well.
+
 ### Dependencies
 ```bash
 # Get dependencies

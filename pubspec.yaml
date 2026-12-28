@@ -131,7 +131,6 @@ flutter:
   assets:
     - assets/images/
     - assets/images/verification/
-    - assets/icons/
 
   # Plus Jakarta Sans, the app typeface (SIL Open Font License, see assets/fonts/OFL.txt).
   # AppTheme.fontFamily names this family.
