@@ -52,8 +52,8 @@ done.** SI-C1
 ([brief](https://github.com/Empathy-Relationship-OS/eros-backend/blob/develop/docs/tasks/social-sign-in/SI-C1-console-setup.md),
 RFC-011 §5.1) turns on the Apple and Google providers in Firebase, adds the Sign in with Apple
 capability, Services ID and key in the Apple Developer account, registers the Android SHA
-fingerprints, and replaces the debug signing that release builds still use
-(`android/app/build.gradle.kts`). Until then the buttons show "isn't available right now" or
+fingerprints, and creates the upload key ([Android release signing](#android-release-signing)).
+Until then the buttons show "isn't available right now" or
 "couldn't sign you in", and email sign-in is the only one that works end to end.
 
 **Use test accounts, never personal ones.** Personas from the developer menu sign in with custom
@@ -94,6 +94,55 @@ Google on iOS needs no fingerprint.
 user (the backend erases it 30 days later), so signing in again with the same test account shows
 "This account was deleted". To start a fresh sign-up, use another test account or ask the
 backend team to restore or clear it.
+
+## Android release signing
+
+Google Play only accepts a bundle signed with our **upload key**. Play then signs the app users
+install with a second key that Google keeps (Play App Signing).
+
+**Create the upload key once, for the whole team.** Run this yourself and choose a strong password
+when it asks. It writes the key outside the repo:
+
+```bash
+keytool -genkeypair -v -keystore ~/muse-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Keep the file and its password in the team password manager. If they are lost or leaked, the Play
+Console can reset the upload key, but that takes a request to Google and a wait.
+
+**On each machine that makes releases**, create `android/key.properties`:
+
+```properties
+storeFile=/Users/you/muse-upload.jks
+storePassword=<the password>
+keyAlias=upload
+keyPassword=<the same password>
+```
+
+Use the full path (`~` doesn't work). `key.properties` and `*.jks` are gitignored: never commit
+them, or paste them into a PR or a chat.
+
+Then build the bundle. Always pass the production settings: without `ENV` the app looks for its
+backend on `localhost`, and without the Stripe key it doesn't open.
+
+```bash
+flutter build appbundle \
+  --dart-define=ENV=production \
+  --dart-define=STRIPE_PUBLISHABLE_KEY_PROD=<live publishable key> \
+  --dart-define=SUPPORT_EMAIL=<support address> \
+  --dart-define=MAP_TILE_URL='<tile URL template>' \
+  --dart-define=MAP_TILE_KEY=<tile key> \
+  --dart-define=MAP_TILE_ATTRIBUTION='<tile credit>'
+```
+
+- Without `key.properties`, `flutter build appbundle` stops and says so. `flutter build apk` and
+  `flutter run --release` still work, signed with your debug key, for testing only.
+- **After the first upload**, copy the SHA-1 and SHA-256 of the **app signing key** (not the upload
+  key) from the Play Console's app signing page to the Android app in Firebase. Without them,
+  Google sign-in fails for everyone who installs from Play.
+- **The app id is permanent.** After the first upload, `com.eros.eros_app`
+  (`applicationId` in `android/app/build.gradle.kts`) can never change.
+- Every upload needs a higher build number: the part after `+` in `version` in `pubspec.yaml`.
 
 ## Map tiles
 
