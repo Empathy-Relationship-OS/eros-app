@@ -6,6 +6,7 @@ import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_status_pill.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_facts.dart';
 import 'package:eros_app/features/verification/presentation/widgets/verification_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 
 /// Card widget for displaying a date in list view
 ///
@@ -209,7 +210,7 @@ class DateCard extends StatelessWidget {
         return ('Booking your spot', 'waiting');
 
       case DateState.booked:
-        return ('You\'re all set. Sit back and relax', 'neutral');
+        return (DatesCopy.bookedPill, 'neutral');
 
       case DateState.awaitingPresenceConfirmation:
         return ('Confirm you\'re coming', 'action');

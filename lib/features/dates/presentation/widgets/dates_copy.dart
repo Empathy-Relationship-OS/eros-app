@@ -70,7 +70,7 @@ class DatesCopy {
         return ('Booking your spot', 'waiting');
 
       case DateState.booked:
-        return ('You\'re all set. Sit back and relax', 'neutral');
+        return (bookedPill, 'neutral');
 
       case DateState.awaitingPresenceConfirmation:
         if (!youConfirmed) {
@@ -93,6 +93,9 @@ class DatesCopy {
     }
   }
 
+  /// A booked date still needs confirming, or both lose their deposit: never "all set".
+  static const String bookedPill = 'You\'re booked. Confirm the day before';
+
   // ====================
   // STATUS PILL EXPLANATIONS (UI-4)
   // ====================
@@ -113,10 +116,10 @@ class DatesCopy {
         return 'Our team is confirming your table. Nothing to do yet.';
 
       case DateState.booked:
-        return 'Everything is confirmed. We\'ll check in with you both the day before to make sure you\'re still good to go.';
+        return 'Your table is booked. $presenceRule';
 
       case DateState.awaitingPresenceConfirmation:
-        return 'Final check. Once you\'ve both confirmed, you\'re all set.';
+        return 'Final check. $presenceRule';
 
       case DateState.ready:
         return 'All set. Enjoy it.';
@@ -301,7 +304,11 @@ class DatesCopy {
 
   static const String bookingAddToCalendar = 'Add to calendar';
 
-  static const String bookingRefLabel = 'Booking ref';
+  static const String bookingNothingToDo = 'Nothing to do yet.';
+
+  static String bookingReference(String reference) => 'Booking ref $reference';
+
+  static const String bookingMapsFailed = 'Could not open maps';
 
   static const String bookingConfirmingCaption =
       'We\'re confirming your table. You\'ll see the booking here once it\'s done.';
@@ -309,20 +316,22 @@ class DatesCopy {
   static String bookingCalendarTitle(String partnerName, String venueName) =>
       'Date with $partnerName at $venueName';
 
-  static String bookingConfirmedCaption(String venueName, String timeRange) =>
-      'You\'re both confirmed. $venueName at $timeRange.';
-
   // ====================
   // PRESENCE CONFIRMATION (UI-8)
   // ====================
 
-  static const String presenceYouLabel = 'You';
+  /// What happens without a confirmation. The server's rule (RFC-002 §9): whoever hasn't confirmed
+  /// 3 hours before the start isn't refunded.
+  static const String presenceRule =
+      'You both confirm you\'re coming from 24 hours before, and at least 3 hours before it starts. '
+      'If either of you doesn\'t, the date is cancelled and whoever didn\'t confirm loses their deposit.';
 
-  static String presencePartnerLabel(String partnerName) => partnerName;
+  static String presenceOpens(String time) => 'You can confirm you\'re coming from $time.';
 
-  static const String presenceNotYet = 'pending';
+  static String presenceDeadline(String time) =>
+      'Confirm by $time. If you don\'t, the date is cancelled and you lose your deposit.';
 
-  static const String presenceConfirmedStatus = 'confirmed';
+  static String presencePartnerConfirmed(String partnerName) => '$partnerName has confirmed.';
 
   static const String presenceButtonText = 'I\'m coming';
 

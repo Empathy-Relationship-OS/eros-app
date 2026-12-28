@@ -24,6 +24,9 @@ import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.
 import 'package:eros_app/features/dates/presentation/widgets/terminal_panel.dart';
 import 'package:eros_app/features/dates/presentation/widgets/error_state_widget.dart';
 import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_menu.dart';
+import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
+import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
+import 'package:eros_app/features/dates/presentation/widgets/presence_panel.dart';
 import 'package:eros_app/features/dates/presentation/screens/availability_picker_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/deposit_sheet.dart';
 import 'package:eros_app/features/dates/presentation/screens/venue_ranking_screen.dart';
@@ -139,6 +142,15 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
               ),
             ),
 
+            // Where and when, once there's a venue
+            if (BookingCard.showsFor(dateDetail.state))
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: BookingCard(dateDetail: dateDetail),
+                ),
+              ),
+
             // Stepper
             SliverToBoxAdapter(
               child: Padding(
@@ -150,7 +162,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
             // Spacer for CTA panel
             SliverToBoxAdapter(
               child: SizedBox(
-                height: (walled ? _wallPanelHeight : 120) +
+                height: (walled ? _wallPanelHeight : _panelHeight(dateDetail.state)) +
                     DateChatEntry.reservedHeight(dateDetail.chat),
               ),
             ),
@@ -304,14 +316,16 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
                         Icons.location_on,
                         dateDetail.venueName!,
                       ),
-                      // Lines up with the venue name, past the fact's icon
-                      Padding(
-                        padding: const EdgeInsets.only(left: 22),
-                        child: VenuePriceAndMenu(
-                          priceRange: dateDetail.venuePriceRange,
-                          menuUrl: dateDetail.venueMenuUrl,
+                      // Lines up with the venue name, past the fact's icon. The booking card has
+                      // them while it's on the screen.
+                      if (!BookingCard.showsFor(dateDetail.state))
+                        Padding(
+                          padding: const EdgeInsets.only(left: 22),
+                          child: VenuePriceAndMenu(
+                            priceRange: dateDetail.venuePriceRange,
+                            menuUrl: dateDetail.venueMenuUrl,
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 8),
                     ],
                     _buildInlineFact(
@@ -409,6 +423,10 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   /// Room the wall needs above the bottom of the scroll view, so nothing hides behind it.
   static const double _wallPanelHeight = 200;
 
+  /// Room the bottom panel needs, for the same reason. Confirming says what happens if you don't.
+  static double _panelHeight(DateState state) =>
+      state == DateState.awaitingPresenceConfirmation ? 260 : 120;
+
   Widget _buildCTAPanel(
     BuildContext context,
     DateDetail dateDetail,
@@ -454,12 +472,23 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
 
       case DateState.venueAssigned:
       case DateState.venueConfirmationPending:
+        return Text(
+          DatesCopy.bookingNothingToDo,
+          style: _hintStyle(context),
+          textAlign: TextAlign.center,
+        );
+
       case DateState.booked:
-        // TODO: Implement booking card (UI-8)
-        return const SizedBox.shrink();
+        final opensAt = dateDetail.presenceOpensAt;
+        if (opensAt == null) return const SizedBox.shrink();
+        return Text(
+          DatesCopy.presenceOpens(DateFormats.formatDateTime(opensAt)),
+          style: _hintStyle(context),
+          textAlign: TextAlign.center,
+        );
 
       case DateState.awaitingPresenceConfirmation:
-        return _buildPresenceConfirmationCTA(context, dateDetail, currentUid);
+        return PresencePanel(dateDetail: dateDetail, currentUid: currentUid);
 
       case DateState.ready:
         return _buildReadyCTA(context, dateDetail);
@@ -614,40 +643,6 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
     );
   }
 
-  Widget _buildPresenceConfirmationCTA(BuildContext context, DateDetail dateDetail, String currentUid) {
-    final youConfirmed = _hasUserConfirmed(dateDetail, currentUid);
-
-    if (youConfirmed) {
-      return Text(
-        'Waiting for ${dateDetail.partnerName} to confirm',
-        style: _hintStyle(context),
-        textAlign: TextAlign.center,
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Confirm you\'ll be there',
-          style: _hintStyle(context),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 12),
-        AppButton(
-          label: 'I\'m coming',
-          onPressed: () {
-            // TODO: Confirm presence (UI-8)
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Presence confirmation coming soon')),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
   Widget _buildReadyCTA(BuildContext context, DateDetail dateDetail) {
     return Text(
       'You\'re both confirmed. See you there.',
@@ -657,42 +652,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   }
 
   void _showStatusExplanation(BuildContext context, DateState state) {
-    String explanation = '';
-
-    switch (state) {
-      case DateState.awaitingAvailability:
-        explanation =
-            'Both of you pick times you\'re free over the next three weeks. We find the earliest one that works for you both. If nothing overlaps you each get one more go.';
-        break;
-      case DateState.awaitingDeposit:
-        explanation =
-            'A small token deposit from each of you keeps the date real. If either of you cancels after both have paid, the person cancelling loses their deposit and the other gets theirs back. Miss the deadline and everything is refunded.';
-        break;
-      case DateState.awaitingVenueRanking:
-        explanation =
-            'We\'ve shortlisted venues near you both. Rank them and we\'ll book whichever you agree on most.';
-        break;
-      case DateState.venueAssigned:
-      case DateState.venueConfirmationPending:
-        explanation = 'Our team is confirming your table. Nothing to do yet.';
-        break;
-      case DateState.booked:
-        explanation =
-            'You\'re booked. The day before, we\'ll ask you both to confirm you\'re still coming.';
-        break;
-      case DateState.awaitingPresenceConfirmation:
-        explanation = 'Final check. Once you\'ve both confirmed, you\'re all set.';
-        break;
-      case DateState.ready:
-        explanation = 'All set. Enjoy it.';
-        break;
-      case DateState.completed:
-      case DateState.cancelled:
-      case DateState.expired:
-        explanation = '';
-        break;
-    }
-
+    final explanation = DatesCopy.statusPillExplanation(state);
     if (explanation.isEmpty) return;
 
     showModalBottomSheet(
@@ -808,10 +768,9 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   }
 
   bool _hasUserConfirmed(DateDetail dateDetail, String currentUid) {
-    // Check if user confirmed presence
-    // This would need to be tracked in date detail or separate state
-    // For now, return false (will be implemented in UI-8)
-    return false;
+    if (dateDetail.state != DateState.awaitingPresenceConfirmation) return false;
+    final presence = ref.watch(presenceProvider(widget.dateId)).valueOrNull;
+    return presence?.me(currentUid).confirmed ?? false;
   }
 
   // Helper methods for header
