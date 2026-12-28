@@ -9,8 +9,9 @@ class StripeService {
 
   /// Initialize Stripe SDK
   ///
-  /// Must be called before using any Stripe functionality.
-  /// Typically called in main() before runApp().
+  /// Must finish before a card field is shown. Setting [Stripe.publishableKey] doesn't reach the
+  /// native SDK by itself: it waits for the first payment call, and on Android a card field shown
+  /// before then crashes the app.
   Future<void> initialize() async {
     try {
       _logger.d('🔧 Initializing Stripe SDK');
@@ -25,6 +26,8 @@ class StripeService {
         Stripe.merchantIdentifier = StripeConfig.applePayMerchantId;
         _logger.d('🍎 Apple Pay merchant identifier set');
       }
+
+      await Stripe.instance.applySettings();
 
       _logger.d('✅ Stripe SDK initialized successfully');
     } catch (e, stackTrace) {
