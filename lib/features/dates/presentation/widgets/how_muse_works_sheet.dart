@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
+import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 
 /// "How Muse works": the steps from a match to a date, and what cancelling costs. Opened from the
 /// Dates tab, whether or not there are dates on it.
@@ -30,8 +31,7 @@ class HowMuseWorksSheet extends StatelessWidget {
     ),
     (
       'Confirm you\'re coming the day before',
-      'The day before, we\'ll ask you both to confirm you\'re still coming. Final check before '
-          'you meet.',
+      DatesCopy.presenceRule,
     ),
     (
       'Meet up and enjoy your date',

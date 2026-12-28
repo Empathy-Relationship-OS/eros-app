@@ -4,7 +4,6 @@ import 'package:eros_app/features/dates/presentation/screens/availability_picker
 import 'package:eros_app/features/dates/presentation/screens/date_detail_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/deposit_sheet.dart';
 import 'package:eros_app/features/dates/presentation/screens/venue_ranking_screen.dart';
-import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
@@ -512,18 +511,7 @@ void main() {
       final api = wallApi(
         date: wallDateJson('AWAITING_PRESENCE_CONFIRMATION', verificationRequired: false),
       )..responses['POST /dates/7/confirm-presence'] = verificationRequiredError;
-      await pumpWall(
-        tester,
-        api,
-        Scaffold(
-          body: SingleChildScrollView(
-            child: BookingCard(
-              dateDetail: _detail('AWAITING_PRESENCE_CONFIRMATION'),
-              currentUid: 'user1',
-            ),
-          ),
-        ),
-      );
+      await _pumpDetail(tester, api);
 
       await tester.tap(find.text(DatesCopy.presenceButtonText));
       await tester.pumpAndSettle();

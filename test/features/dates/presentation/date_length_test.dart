@@ -114,7 +114,7 @@ Future<void> _pumpCard(WidgetTester tester, DateDetail date) async {
   await tester.pumpWidget(ProviderScope(
     child: MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(child: BookingCard(dateDetail: date, currentUid: 'user1')),
+        body: SingleChildScrollView(child: BookingCard(dateDetail: date)),
       ),
     ),
   ));
@@ -142,13 +142,10 @@ void main() {
       expect(find.text(twoHourRange), findsNothing);
     });
 
-    testWidgets('shows its real end time in the confirmed caption', (tester) async {
+    testWidgets('shows its real end time once both have confirmed', (tester) async {
       await _pumpCard(tester, _coffee(DateState.ready));
 
-      expect(
-        find.text(DatesCopy.bookingConfirmedCaption('Monmouth', realRange)),
-        findsOneWidget,
-      );
+      expect(find.text(realRange), findsOneWidget);
     });
 
     testWidgets('goes in the calendar with its real end time', (tester) async {

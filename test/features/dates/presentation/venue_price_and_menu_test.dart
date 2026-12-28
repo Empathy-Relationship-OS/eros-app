@@ -147,7 +147,7 @@ Future<void> _pumpBookingCard(WidgetTester tester, DateDetail date) async {
   await tester.pumpWidget(ProviderScope(
     child: MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(child: BookingCard(dateDetail: date, currentUid: 'user1')),
+        body: SingleChildScrollView(child: BookingCard(dateDetail: date)),
       ),
     ),
   ));
@@ -359,9 +359,21 @@ void main() {
   group('date detail', () {
     setUp(() => launcher = _FakeLauncher());
 
-    testWidgets('shows the band and link under the venue name', (tester) async {
-      launcher.install(tester);
+    testWidgets('shows the band and link once, on the booking card while it\'s there',
+        (tester) async {
       await _pumpDateDetail(tester, _date());
+
+      expect(find.text('£££'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(BookingCard), matching: find.text('£££')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the band and link under the header\'s venue name after the date',
+        (tester) async {
+      launcher.install(tester);
+      await _pumpDateDetail(tester, _date(state: DateState.completed));
 
       expect(tester.takeException(), isNull);
       expect(

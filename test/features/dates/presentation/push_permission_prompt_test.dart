@@ -4,8 +4,8 @@ import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/data/repositories/dates_repository.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
-import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/presence_panel.dart';
 import 'package:eros_app/features/dates/presentation/widgets/push_permission_prompt.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 import 'package:flutter/material.dart';
@@ -90,7 +90,7 @@ void main() {
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: BookingCard(dateDetail: _date(), currentUid: uid)),
+          body: SingleChildScrollView(child: PresencePanel(dateDetail: _date(), currentUid: uid)),
         ),
       ),
     ));

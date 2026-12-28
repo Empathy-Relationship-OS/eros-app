@@ -429,6 +429,14 @@ class DateDetail {
   DateTime? get endTime =>
       scheduledEnd ?? scheduledStart?.add(Duration(minutes: durationMinutes));
 
+  /// When confirming attendance opens. The backend's `PRESENCE_WINDOW_HOURS`: the API doesn't send
+  /// it, so change both together.
+  DateTime? get presenceOpensAt => scheduledStart?.subtract(const Duration(hours: 24));
+
+  /// When a date someone hasn't confirmed is cancelled, and they lose their deposit. The backend's
+  /// `PRESENCE_CONFIRMATION_DEADLINE_HOURS`, as [presenceOpensAt].
+  DateTime? get presenceDeadline => scheduledStart?.subtract(const Duration(hours: 3));
+
   ParticipantDepositStatus myDeposit(String myUid) =>
       user1Id == myUid ? depositStatus.user1 : depositStatus.user2;
 
