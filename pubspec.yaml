@@ -82,8 +82,9 @@ dependencies:
   # URL Launcher
   url_launcher: ^6.3.1
 
-  # Calendar
-  add_2_calendar: ^3.0.1
+  # Calendar. 3.1.0 is the newest whose Android build works on Flutter 3.41: 3.1.1 needs Android
+  # Gradle plugin 9 with built-in Kotlin, which needs Flutter 3.47.
+  add_2_calendar: 3.1.0
 
   # Maps and location (RFC-005 §6.5): tiles come from MapConfig, never OpenStreetMap's servers
   flutter_map: ^8.3.2

@@ -64,7 +64,8 @@ flutter pub outdated
 
 ### Build
 ```bash
-# Build for Android
+# Build for Android. Needs a Java 21 JDK installed: Gradle finds it by itself
+# (android/gradle/gradle-daemon-jvm.properties), whichever Java Flutter uses
 flutter build apk
 flutter build appbundle  # For Play Store
 
