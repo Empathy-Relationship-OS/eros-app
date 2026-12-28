@@ -97,7 +97,9 @@ class StripeService {
       // Handle different states
       switch (paymentIntent.status) {
         case PaymentIntentsStatus.RequiresConfirmation:
-          // Payment needs to be confirmed on the client
+        case PaymentIntentsStatus.RequiresPaymentMethod:
+          // Confirm with the card in the card field. RequiresPaymentMethod means an earlier card was
+          // declined: a retry pays the same intent with the new card, so it can't charge twice.
           _logger.d('🔐 Confirming payment intent on client');
           final confirmedIntent = await Stripe.instance.confirmPayment(
             paymentIntentClientSecret: clientSecret,
@@ -121,17 +123,6 @@ class StripeService {
           // Payment already succeeded (no action needed)
           _logger.d('✅ Payment already succeeded');
           return PaymentIntentsStatus.Succeeded;
-
-        case PaymentIntentsStatus.RequiresPaymentMethod:
-          // Payment method not properly attached
-          _logger.e('🚨 Payment intent requires payment method');
-          throw StripeException(
-            error: LocalizedErrorMessage(
-              code: FailureCode.Failed,
-              localizedMessage: 'Payment method not attached',
-              message: 'Payment method was not properly attached to payment intent',
-            ),
-          );
 
         case PaymentIntentsStatus.Processing:
           // Payment is being processed (wait for webhook confirmation)
