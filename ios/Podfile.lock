@@ -287,7 +287,7 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/url_launcher_ios/ios"
 
 SPEC CHECKSUMS:
-  add_2_calendar: 74b44000850419b4ffeba8ded9043375dca3bf7d
+  add_2_calendar: 06c90a2dff38a5303f286294ba211c47f4b30517
   age_range_signals: 14cd24e29881ae52a1cb3326446b458842fe5327
   AppAuth: 3a08d0739dfbebc98104f5baa69d23201122bfd9
   AppCheckCore: be8fce5469f68d7f6a29aa94b25f097409ff7fdc
