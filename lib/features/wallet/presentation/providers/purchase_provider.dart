@@ -122,6 +122,9 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
     }
 
     try {
+      // The payment screen's card field needs Stripe ready before it's shown
+      await _stripeService.initialize();
+
       // Get or create idempotency key scoped to this package
       final key = await _idempotencyManager.getCurrentPurchaseKey(state.selectedPackage!);
       state = state.copyWith(

@@ -1,5 +1,9 @@
 package com.eros.eros_app
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+/**
+ * A fragment activity, with an AppCompat [NormalTheme][R.style.NormalTheme], because Stripe refuses
+ * to start without both: card payments then fail (flutter_stripe README, Android setup).
+ */
+class MainActivity : FlutterFragmentActivity()
