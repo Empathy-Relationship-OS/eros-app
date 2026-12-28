@@ -100,6 +100,8 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
 
   Future<void> _confirm() async {
     final messenger = ScaffoldMessenger.of(context);
+    // Taken now, because the user may leave before the server answers
+    final datesList = ref.read(activeDatesProvider.notifier);
     setState(() => _isConfirming = true);
 
     try {
@@ -116,6 +118,7 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
           backgroundColor: AppColors.success,
         ),
       );
+      unawaited(datesList.refresh());
       if (!mounted) return;
 
       // Once per user: ask for push now that the reason is clear (RFC-006 §6.4). Before the

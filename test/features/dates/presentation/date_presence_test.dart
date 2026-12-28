@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/core/notifications/messaging_client.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
@@ -21,6 +24,25 @@ import 'verification_wall_harness.dart';
 
 const _confirmRequest = 'POST /dates/7/confirm-presence';
 const _presenceRequest = 'GET /dates/7/presence-status';
+const _listRequest = 'GET /dates?filter=active';
+
+/// Holds the answer to the confirmation until [answer] completes.
+class _SlowConfirmApi extends FakeSafetyApi {
+  _SlowConfirmApi(Map<String, Object> responses) : super(responses: responses);
+
+  final Completer<void> answer = Completer<void>();
+
+  @override
+  Future<T> post<T>(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    if (path.endsWith('/confirm-presence')) await answer.future;
+    return super.post<T>(path, data: data, queryParameters: queryParameters, options: options);
+  }
+}
 
 /// A booked date, seen on the real date screen: confirming attendance (eros-app #44) and the
 /// booking details. Whoever doesn't confirm loses their deposit, so the button has to work there,
@@ -143,6 +165,25 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('updates the Dates list even if the user has left the screen', (tester) async {
+      final api = _SlowConfirmApi(apiFor('AWAITING_PRESENCE_CONFIRMATION').responses)
+        ..responses[_confirmRequest] = presenceJson(me: true, partner: false);
+      await pumpDate(tester, api);
+      await tester.tap(button);
+      await tester.pump();
+      tester.state<NavigatorState>(find.byType(Navigator)).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere'))),
+          );
+      await tester.pumpAndSettle();
+      expect(find.byType(PresencePanel), findsNothing);
+      final reads = count(api, _listRequest);
+
+      api.answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(count(api, _listRequest), reads + 1);
     });
 
     testWidgets('already done isn\'t asked for again', (tester) async {
