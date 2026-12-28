@@ -237,7 +237,7 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/url_launcher_ios/ios"
 
 SPEC CHECKSUMS:
-  add_2_calendar: 06c90a2dff38a5303f286294ba211c47f4b30517
+  add_2_calendar: 74b44000850419b4ffeba8ded9043375dca3bf7d
   camera_avfoundation: 769d252259fa21e39ada7399c9dc9c0921af8165
   Firebase: d99ac19b909cd2c548339c2241ecd0d1599ab02e
   firebase_auth: 5342db41af2ba5ed32a6177d9e326eecbebda912
