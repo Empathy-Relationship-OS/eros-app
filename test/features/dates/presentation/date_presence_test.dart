@@ -7,6 +7,7 @@ import 'package:eros_app/features/dates/presentation/screens/date_detail_screen.
 import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/presence_panel.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,6 +123,26 @@ void main() {
       expect(button, findsNothing);
       expect(find.text('You\'re both confirmed. See you there.'), findsOneWidget);
       expect(find.text(DatesCopy.presenceConfirmedWaiting('Sam')), findsNothing);
+    });
+
+    testWidgets('second doesn\'t say it\'s waiting when the date can\'t be reread', (tester) async {
+      final api = apiFor('AWAITING_PRESENCE_CONFIRMATION')
+        ..responses[_confirmRequest] = presenceJson(me: true, partner: true);
+      await pumpDate(tester, api);
+      api.responses[dateRequest] = const NetworkException('offline');
+      api.responses[_presenceRequest] = const NetworkException('offline');
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text(DatesCopy.presenceConfirmedWaiting('Sam')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(PresencePanel),
+          matching: find.text(DatesCopy.presenceBothConfirmed),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('already done isn\'t asked for again', (tester) async {

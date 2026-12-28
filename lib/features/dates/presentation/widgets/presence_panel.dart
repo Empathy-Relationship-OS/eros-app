@@ -36,8 +36,9 @@ class PresencePanel extends ConsumerStatefulWidget {
 class _PresencePanelState extends ConsumerState<PresencePanel> {
   bool _isConfirming = false;
 
-  /// The server took the viewer's confirmation: true before the status is reread.
-  bool _confirmed = false;
+  /// The server's answer to the viewer's confirmation, used until the status is reread and if that
+  /// fails.
+  PresenceConfirmationStatus? _answer;
 
   String get _dateId => widget.dateDetail.dateId.toString();
 
@@ -49,9 +50,11 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
     final deadline = widget.dateDetail.presenceDeadline;
     final hint = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
 
-    if (_confirmed || (status != null && status.me(widget.currentUid).confirmed)) {
+    if (_answer != null || (status != null && status.me(widget.currentUid).confirmed)) {
       final waiting = Text(
-        DatesCopy.presenceConfirmedWaiting(partnerName),
+        [?status, ?_answer].any(_bothConfirmed)
+            ? DatesCopy.presenceBothConfirmed
+            : DatesCopy.presenceConfirmedWaiting(partnerName),
         style: hint,
         textAlign: TextAlign.center,
       );
@@ -84,6 +87,9 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
     );
   }
 
+  static bool _bothConfirmed(PresenceConfirmationStatus status) =>
+      status.user1.confirmed && status.user2.confirmed;
+
   /// Rereads who has confirmed, the date (the second confirmation makes it READY and opens the
   /// chat) and the Dates list.
   void _refresh() {
@@ -98,12 +104,12 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
 
     try {
       final status = await ref.read(presenceNotifierProvider(_dateId)).confirmPresence();
-      _confirmed = true;
+      _answer = status;
       final partnerName = widget.dateDetail.partnerName;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            status.partner(widget.currentUid).confirmed
+            _bothConfirmed(status)
                 ? DatesCopy.presenceBothConfirmed
                 : DatesCopy.presenceConfirmedWaiting(partnerName),
           ),
