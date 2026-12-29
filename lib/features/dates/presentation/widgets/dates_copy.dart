@@ -121,7 +121,7 @@ class DatesCopy {
         return 'Your table is booked. $presenceRule';
 
       case DateState.awaitingPresenceConfirmation:
-        return 'Final check. ${pastPresenceDeadline ? presenceAfterDeadline : presenceRule}';
+        return 'Final check. ${pastPresenceDeadline ? presenceAfterDeadlineExplanation : presenceRule}';
 
       case DateState.ready:
         return 'All set. Enjoy it.';
@@ -337,8 +337,12 @@ class DatesCopy {
   /// an unconfirmed date then, unless its table was only booked after the deadline: that date goes
   /// ahead and costs nobody a deposit. It says nothing about deposits, because the app may not have
   /// heard yet that the date has ended.
-  static const String presenceAfterDeadline =
-      'Confirm you\'re coming. Your chat opens once you both have.';
+  static String presenceAfterDeadline(String partnerName) =>
+      'Let $partnerName know you\'re coming.';
+
+  /// [presenceAfterDeadline], in the status explanation.
+  static const String presenceAfterDeadlineExplanation =
+      'Confirm you\'re coming. You can message each other once you both have.';
 
   static String presencePartnerConfirmed(String partnerName) => '$partnerName has confirmed.';
 

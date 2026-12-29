@@ -77,7 +77,7 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
           RefreshAt(
             time: deadline,
             onReached: _refresh,
-            child: Text(DatesCopy.presenceAfterDeadline, style: hint),
+            child: Text(DatesCopy.presenceAfterDeadline(partnerName), style: hint),
           ),
           const SizedBox(height: 12),
         ] else if (deadline != null) ...[

@@ -214,7 +214,7 @@ void main() {
       )..responses[_confirmRequest] = presenceJson(me: true, partner: true);
       await pumpDate(tester, api);
 
-      expect(find.text(DatesCopy.presenceAfterDeadline), findsOneWidget);
+      expect(find.text(DatesCopy.presenceAfterDeadline('Sam')), findsOneWidget);
       expect(find.text(DatesCopy.presencePartnerConfirmed('Sam')), findsOneWidget);
       expect(find.textContaining('deposit'), findsNothing);
       expect(find.text('Refreshing'), findsNothing);
@@ -236,7 +236,7 @@ void main() {
       expect(find.text('Final check. ${DatesCopy.presenceRule}'), findsOneWidget);
 
       await openExplanation(const Duration(hours: 2));
-      expect(find.text('Final check. ${DatesCopy.presenceAfterDeadline}'), findsOneWidget);
+      expect(find.text('Final check. ${DatesCopy.presenceAfterDeadlineExplanation}'), findsOneWidget);
       expect(find.textContaining('deposit'), findsNothing);
     });
 
@@ -252,7 +252,7 @@ void main() {
       api.responses[dateRequest] = const NetworkException('offline');
       await passTime(tester, const Duration(minutes: 1));
       expect(find.textContaining('you lose your deposit'), findsNothing);
-      expect(find.text(DatesCopy.presenceAfterDeadline), findsOneWidget);
+      expect(find.text(DatesCopy.presenceAfterDeadline('Sam')), findsOneWidget);
 
       api.responses[dateRequest] = dateJson('CANCELLED');
       await passTime(tester, const Duration(minutes: 1));
