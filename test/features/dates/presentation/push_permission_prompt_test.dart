@@ -143,7 +143,7 @@ void main() {
     await confirm(tester);
     await tester.tap(find.text(DatesCopy.pushPromptLater));
     await tester.pumpAndSettle();
-    expect(prefs.getBool(PushPromptStore.shownKey('user1')), isTrue);
+    expect(prefs.getBool(PushPromptStore.shownKey('user1', PushPromptReason.messages)), isTrue);
 
     // The same user confirms another date.
     await pumpCard(tester);
@@ -162,8 +162,32 @@ void main() {
     await confirm(tester);
 
     expect(find.text(_promptText), findsNothing);
-    expect(prefs.getBool(PushPromptStore.shownKey('user1')), isTrue);
+    expect(prefs.getBool(PushPromptStore.shownKey('user1', PushPromptReason.messages)), isTrue);
   });
+
+  testWidgets('having been asked after the deposit does not stop this one', (tester) async {
+    await prefs.setBool(PushPromptStore.shownKey('user1', PushPromptReason.confirmReminders), true);
+    await pumpCard(tester);
+    await confirm(tester);
+
+    expect(find.text(_promptText), findsOneWidget);
+  });
+
+  testWidgets('someone who refused on an iPhone is not asked, as iOS will not ask again', (tester) async {
+    messaging.permission = PushPermission.denied;
+    await pumpCard(tester);
+    await confirm(tester);
+
+    expect(find.text(_promptText), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('on Android, denied may just mean never asked, so it still asks', (tester) async {
+    messaging.permission = PushPermission.denied;
+    await pumpCard(tester);
+    await confirm(tester);
+
+    expect(find.text(_promptText), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('maybeShowPushPermissionPrompt shows the sheet with the name', (tester) async {
     await tester.pumpWidget(ProviderScope(
@@ -176,7 +200,8 @@ void main() {
       child: MaterialApp(
         home: Consumer(
           builder: (context, ref, _) => TextButton(
-            onPressed: () => maybeShowPushPermissionPrompt(context, ref, uid: 'u', partnerName: 'Alex'),
+            onPressed: () => maybeShowPushPermissionPrompt(context, ref,
+                uid: 'u', partnerName: 'Alex', reason: PushPromptReason.messages),
             child: const Text('go'),
           ),
         ),

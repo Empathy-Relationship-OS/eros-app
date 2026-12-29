@@ -361,6 +361,11 @@ class DatesCopy {
   static String pushPromptBody(String partnerName) =>
       'Turn on notifications so you don\'t miss $partnerName\'s messages.';
 
+  /// Shown straight after the deposit is paid, so it also says that it was.
+  static String pushPromptReminderBody(String partnerName) =>
+      'Your deposit is in. Turn on notifications and we\'ll remind you to confirm your date with '
+      '$partnerName, so you don\'t lose it.';
+
   static const String pushPromptTurnOn = 'Turn on notifications';
 
   static const String pushPromptLater = 'Not now';
