@@ -87,11 +87,6 @@ class WalletInfoScreen extends ConsumerWidget {
               title: 'Cancel policy',
               items: [
                 _InfoItem(
-                  icon: Icons.warning_outlined,
-                  text:
-                      'Canceling a date may impact your badges and could result in your account being frozen.',
-                ),
-                _InfoItem(
                   icon: Icons.event_outlined,
                   text: WalletCopy.cancelBeforeBothPaid,
                 ),

@@ -376,8 +376,10 @@ class DatesCopy {
   static const String cancelPostCommitmentTitle =
       'Cancel and lose your deposit?';
 
+  /// The canceller's deposit is kept, not passed on: the partner only gets their own back.
   static String cancelPostCommitmentBody(String partnerName, String tokenCost) =>
-      'You\'ve both committed, so cancelling now means your $tokenCost deposit goes to $partnerName and yours is not refunded.';
+      'You\'ve both paid, so if you cancel now you lose your deposit ($tokenCost). $partnerName '
+      'gets theirs back.';
 
   static const String cancelLateExtra = 'This is a late cancellation.';
 
