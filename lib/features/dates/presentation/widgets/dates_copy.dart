@@ -340,9 +340,10 @@ class DatesCopy {
   static String presenceAfterDeadline(String partnerName) =>
       'Let $partnerName know you\'re coming.';
 
-  /// [presenceAfterDeadline], in the status explanation.
+  /// [presenceAfterDeadline], in the status explanation, which people can also open once they've
+  /// confirmed.
   static const String presenceAfterDeadlineExplanation =
-      'Confirm you\'re coming. You can message each other once you both have.';
+      'You can message each other once you\'ve both confirmed.';
 
   static String presencePartnerConfirmed(String partnerName) => '$partnerName has confirmed.';
 

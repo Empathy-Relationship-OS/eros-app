@@ -82,6 +82,9 @@ void main() {
       // Cancelling costs the deposit and nothing else.
       expect(find.textContaining('frozen'), findsNothing);
       expect(find.textContaining('badges'), findsNothing);
+      // Nothing gives tokens for sharing, or moves them between people.
+      expect(find.textContaining('free tokens'), findsNothing);
+      expect(find.textContaining('friends'), findsNothing);
       expect(find.textContaining('unless you cancel the date yourself'), findsNothing);
     });
   });
