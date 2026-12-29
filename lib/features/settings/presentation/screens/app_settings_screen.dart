@@ -24,6 +24,23 @@ class AppSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // They may have changed the permission in the device's settings.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.read(appSettingsProvider.notifier).refreshNotifications(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(appSettingsProvider);
@@ -31,8 +48,9 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
     // Listen for permission dialog and errors
     ref.listen<AsyncValue<AppSettingsState>>(appSettingsProvider, (previous, next) {
       next.whenData((state) {
-        // Show permission denied dialog if needed
-        if (state.showPermissionDeniedDialog) {
+        // Show permission denied dialog if needed, once each time it's asked for
+        final alreadyAsked = previous?.valueOrNull?.showPermissionDeniedDialog ?? false;
+        if (state.showPermissionDeniedDialog && !alreadyAsked) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _showPermissionDeniedDialog();
           });
@@ -120,7 +138,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           title: 'Notifications',
           children: [
             _NotificationToggleTile(
-              isEnabled: state.settings.notificationsEnabled,
+              isEnabled: state.notificationsEnabled,
               isProcessing: state.isProcessing,
               onChanged: (value) {
                 ref.read(appSettingsProvider.notifier).toggleNotifications(value);
@@ -332,7 +350,7 @@ class _NotificationToggleTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   isEnabled
-                      ? 'Get notified about matches and dates'
+                      ? 'Get notified about your dates and messages'
                       : 'Turn on to receive notifications',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,

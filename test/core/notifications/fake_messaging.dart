@@ -16,6 +16,9 @@ class FakeMessagingClient implements MessagingClient {
 
   int requestPermissionCalls = 0;
 
+  /// Makes [getToken] and [deleteToken] throw, like a phone with no connection.
+  bool offline = false;
+
   /// Every call, in order, shared with other fakes so tests can check ordering.
   List<String> log = [];
 
@@ -24,10 +27,11 @@ class FakeMessagingClient implements MessagingClient {
   final StreamController<PushMessage> opened = StreamController<PushMessage>.broadcast();
 
   @override
-  Future<String?> getToken() async => token;
+  Future<String?> getToken() async => offline ? throw StateError('offline') : token;
 
   @override
   Future<void> deleteToken() async {
+    if (offline) throw StateError('offline');
     log.add('deleteToken');
     token = null;
   }

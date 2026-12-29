@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:eros_app/core/auth/sign_out_service.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
+import 'package:eros_app/core/notifications/push_opt_out_store.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +84,14 @@ void main() {
     await tester.pump(SignOutService.pushRemovalTimeout);
     expect(done, isTrue);
     expect(log.last, 'firebaseSignOut');
+  });
+
+  test('keeps notifications turned off on this device', () async {
+    await prefs.setBool(PushOptOutStore.key, true);
+
+    await service(push).signOut();
+
+    expect(prefs.getBool(PushOptOutStore.key), isTrue);
   });
 
   test('works without a push service', () async {

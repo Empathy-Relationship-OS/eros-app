@@ -91,5 +91,5 @@ class ChatCopy {
   static String notificationsOff(String partnerName) =>
       'Notifications are off, so you won\'t hear when $partnerName replies.';
 
-  static const String openSettings = 'Turn on';
+  static const String turnOnNotifications = 'Turn on';
 }

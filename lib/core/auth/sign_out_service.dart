@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:eros_app/core/notifications/push_opt_out_store.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:logger/logger.dart';
@@ -59,7 +60,8 @@ class SignOutService {
   /// Every other key is per-user and cleared, including the date preference
   /// prompts' per-uid "shown" and "dismissed" keys (DatePreferencesPromptStore).
   static const List<String> _preservedKeys = [
-    'app_settings', // App settings (notifications, language preferences)
+    'app_settings', // App settings (language preference)
+    PushOptOutStore.key, // "Push notifications" switched off on this device
     // Dev tooling: recent personas, kept across persona switches
     // (`recentPersonasPrefsKey` in features/devtools). Never written in
     // builds without devtools.

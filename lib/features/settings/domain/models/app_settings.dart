@@ -1,19 +1,17 @@
 import 'package:eros_app/core/constants/languages.dart';
 
-/// App settings model
+/// The settings saved on this device. Whether notifications are on isn't one of them: `PushService`
+/// works that out from the system permission and the user's own switch.
 class AppSettings {
-  final bool notificationsEnabled;
   final Language language;
 
   const AppSettings({
-    required this.notificationsEnabled,
     required this.language,
   });
 
   /// Default settings
   factory AppSettings.defaultSettings() {
     return AppSettings(
-      notificationsEnabled: false,
       language: AppLanguages.all.first, // English
     );
   }
@@ -21,7 +19,6 @@ class AppSettings {
   /// Create from JSON (for SharedPreferences)
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
-      notificationsEnabled: json['notificationsEnabled'] as bool? ?? false,
       language: AppLanguages.getByCode(json['languageCode'] as String? ?? 'en'),
     );
   }
@@ -29,18 +26,15 @@ class AppSettings {
   /// Convert to JSON (for SharedPreferences)
   Map<String, dynamic> toJson() {
     return {
-      'notificationsEnabled': notificationsEnabled,
       'languageCode': language.code,
     };
   }
 
   /// Copy with
   AppSettings copyWith({
-    bool? notificationsEnabled,
     Language? language,
   }) {
     return AppSettings(
-      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       language: language ?? this.language,
     );
   }
@@ -50,9 +44,8 @@ class AppSettings {
       identical(this, other) ||
       other is AppSettings &&
           runtimeType == other.runtimeType &&
-          notificationsEnabled == other.notificationsEnabled &&
           language == other.language;
 
   @override
-  int get hashCode => Object.hash(notificationsEnabled, language);
+  int get hashCode => language.hashCode;
 }

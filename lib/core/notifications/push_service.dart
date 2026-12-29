@@ -7,6 +7,7 @@ import 'package:eros_app/core/network/api_client.dart';
 import 'package:eros_app/core/network/api_client_provider.dart';
 import 'package:eros_app/core/network/api_endpoints.dart';
 import 'package:eros_app/core/notifications/messaging_client.dart';
+import 'package:eros_app/core/notifications/push_opt_out_store.dart';
 
 /// Keeps the backend's list of this device's push tokens current (RFC-006 §6.4).
 ///
@@ -15,16 +16,21 @@ import 'package:eros_app/core/notifications/messaging_client.dart';
 /// account before sign-out. Every call is best-effort: a failure is logged and never thrown, as
 /// push must not get in the way of signing in or out.
 ///
+/// While notifications are turned off in App Settings ([turnOff]), no token is posted, so the
+/// backend has nowhere to send a push for this device.
+///
 /// The token itself is never logged.
 class PushService {
   PushService({
     required MessagingClient messaging,
     required ApiClient Function() apiClient,
     required String platform,
+    PushOptOutStore? optOut,
     Logger? logger,
   })  : _messaging = messaging,
         _apiClient = apiClient,
         _platform = platform,
+        _optOut = optOut,
         _logger = logger ?? Logger();
 
   final MessagingClient _messaging;
@@ -34,6 +40,9 @@ class PushService {
 
   /// `IOS` or `ANDROID`, as `user_devices.platform` takes it.
   final String _platform;
+
+  /// Whether the user turned notifications off in App Settings. Null means they can't have.
+  final PushOptOutStore? _optOut;
   final Logger _logger;
 
   StreamSubscription<String>? _refreshSubscription;
@@ -66,13 +75,23 @@ class PushService {
     }
   }
 
-  /// Shows the OS prompt (if the user hasn't answered it before), then syncs the token, which on
-  /// iOS may only exist once permission is granted.
+  bool get isTurnedOff => _optOut?.isTurnedOff ?? false;
+
+  /// Whether pushes reach this device: the system allows them and they aren't turned off in App
+  /// Settings.
+  Future<bool> isOn() async =>
+      !isTurnedOff && await permissionStatus() == PushPermission.granted;
+
+  /// Turns notifications on: shows the OS prompt (if the user hasn't answered it before), then, once
+  /// granted, undoes [turnOff] and syncs the token.
   Future<PushPermission> requestPermission() async {
     try {
       final permission = await _messaging.requestPermission();
       _logger.i('🔔 Push permission: ${permission.name}');
-      if (permission == PushPermission.granted) await syncToken();
+      if (permission == PushPermission.granted) {
+        await _optOut?.setTurnedOff(false);
+        await syncToken();
+      }
       return permission;
     } catch (e) {
       _logger.w('⚠️  Push permission request failed', error: e);
@@ -80,17 +99,29 @@ class PushService {
     }
   }
 
-  /// Posts the token to `POST /users/me/devices`. Does nothing while no one is signed in, or while
-  /// the token isn't available yet (it then arrives through `onTokenRefresh`).
+  /// Turns notifications off for this device, whatever the system permission: takes the token off
+  /// the account and deletes it. Either one stops the pushes, so this returns false, and nothing
+  /// changes, only if both fail.
+  Future<bool> turnOff() async {
+    // Set first, so the token FCM may mint after the delete isn't posted straight back.
+    await _optOut?.setTurnedOff(true);
+    final off = await _dropToken();
+    if (!off) await _optOut?.setTurnedOff(false);
+    return off;
+  }
+
+  /// Posts the token to `POST /users/me/devices`. Does nothing while no one is signed in, while
+  /// notifications are turned off, or while the token isn't available yet (it then arrives through
+  /// `onTokenRefresh`).
   Future<void> syncToken({String? token}) async {
-    if (_uid == null) return;
+    if (_uid == null || isTurnedOff) return;
     try {
       final current = token ?? await _messaging.getToken();
       if (current == null) {
         _logger.d('🔔 No push token yet, will sync when it arrives');
         return;
       }
-      if (_uid == null) return;
+      if (_uid == null || isTurnedOff) return;
       await _apiClient().post<void>(
         ApiEndpoints.devices.register(),
         data: {'token': current, 'platform': _platform},
@@ -106,6 +137,12 @@ class PushService {
   /// before Firebase sign-out. Never throws.
   Future<void> removeToken() async {
     _uid = null;
+    await _dropToken();
+  }
+
+  /// Takes the token off the account and deletes it. False if neither worked. Never throws.
+  Future<bool> _dropToken() async {
+    var dropped = false;
     try {
       final token = await _messaging.getToken();
       if (token != null) {
@@ -115,14 +152,17 @@ class PushService {
         );
         _logger.d('🔔 Push token removed from account');
       }
+      dropped = true;
     } catch (e) {
       _logger.w('⚠️  Push token removal failed', error: e);
     }
     try {
       await _messaging.deleteToken();
+      dropped = true;
     } catch (e) {
       _logger.w('⚠️  Push token delete failed', error: e);
     }
+    return dropped;
   }
 
   void dispose() {
@@ -141,6 +181,7 @@ final Provider<PushService> pushServiceProvider = Provider<PushService>((ref) {
     messaging: ref.watch(messagingClientProvider),
     apiClient: () => ref.read(apiClientProvider),
     platform: devicePlatform(),
+    optOut: ref.watch(pushOptOutStoreProvider),
   );
   ref.onDispose(service.dispose);
   return service;

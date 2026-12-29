@@ -91,7 +91,7 @@ class FirebaseMessagingClient implements MessagingClient {
 
   static PushPermission _permission(AuthorizationStatus status) => switch (status) {
         AuthorizationStatus.authorized || AuthorizationStatus.provisional => PushPermission.granted,
-        AuthorizationStatus.denied => PushPermission.denied,
+        AuthorizationStatus.denied || AuthorizationStatus.deniedPermanently => PushPermission.denied,
         AuthorizationStatus.notDetermined => PushPermission.notDetermined,
       };
 
