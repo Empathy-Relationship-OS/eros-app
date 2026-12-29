@@ -133,10 +133,10 @@ All API calls go through a centralized `ApiClient` (Dio-based) with automatic:
 - **Environment Management**: Support for local, develop, beta, and production
 
 **Environment Configuration:**
-- Local: `http://localhost:8080`
-- Develop: `https://api-dev.muse.app`
-- Beta: `https://api-beta.muse.app`
-- Production: `https://api.muse.app`
+- Local: `http://localhost:8940`
+- Develop: `https://api.dev.meetmymuse.com`
+- Beta: the develop server, because there is no beta one
+- Production: `https://api.meetmymuse.com` (not deployed yet)
 
 Run with specific environment:
 ```bash

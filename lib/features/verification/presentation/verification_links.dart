@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:eros_app/core/constants/support_contact.dart';
+import 'package:eros_app/features/legal/domain/models/legal_document.dart';
+import 'package:eros_app/features/legal/presentation/legal_links.dart';
 import 'package:eros_app/features/profile/presentation/screens/edit/edit_photos_screen.dart';
 
 /// Where the verification flow sends the user outside itself. Overridden in tests.
 class VerificationLinks {
   const VerificationLinks();
 
-  static final Uri privacyPolicy = Uri.parse('https://muse.app/privacy');
+  static final Uri privacyPolicy = LegalLinks.website[DocumentKind.privacyNotice]!;
 
   Future<void> openPrivacyPolicy() async {
     await launchUrl(privacyPolicy, mode: LaunchMode.externalApplication);

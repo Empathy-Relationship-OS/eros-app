@@ -1,11 +1,10 @@
-/// Muse's support mailbox, the one the ops runbook watches (RFC-009, CF-D1 section 1).
-///
-/// PLACEHOLDER: the runbook doesn't name the address yet. Keep it in this one constant so the
-/// real one is a one-line change, and so every feature that offers "email us" shares it.
+import 'package:eros_app/core/config/support_config.dart';
+
+/// Links to Muse's support mailbox, whose address is [SupportConfig.supportEmail].
 class SupportContact {
   SupportContact._();
 
-  static const String email = 'support@muse.app';
+  static String get email => SupportConfig.supportEmail;
 
   /// A `mailto:` link to [email] with [subject]. Nothing personal goes in it: the user adds what
   /// they want to say.
