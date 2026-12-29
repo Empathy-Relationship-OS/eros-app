@@ -24,6 +24,9 @@ abstract final class PushType {
   static const chatMessage = 'chat_message';
   static const dateCancelled = 'date_cancelled';
 
+  /// The user still has to confirm a date, or they lose their deposit.
+  static const confirmReminder = 'confirm_reminder';
+
   /// Staff decided the user's own selfie (RFC-008 §7, VF-B6). The payload carries nothing else:
   /// the app refetches the status rather than reading it from the push (primer rule 22).
   static const verificationDecided = 'VERIFICATION_DECIDED';
@@ -96,7 +99,9 @@ class NotificationRouter {
     if (PushType.isChat(type)) {
       return NotificationTarget(chatRouteEnabled ? dateChatRoute : dateDetailRoute, dateId);
     }
-    if (type == PushType.dateCancelled) return NotificationTarget(dateDetailRoute, dateId);
+    if (type == PushType.dateCancelled || type == PushType.confirmReminder) {
+      return NotificationTarget(dateDetailRoute, dateId);
+    }
     return null;
   }
 

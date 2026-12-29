@@ -16,6 +16,8 @@ import 'package:eros_app/features/dates/presentation/widgets/token_amount.dart';
 import 'package:eros_app/features/dates/presentation/widgets/deadline_countdown.dart';
 import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
+import 'package:eros_app/core/notifications/push_prompt_store.dart';
+import 'package:eros_app/features/dates/presentation/widgets/push_permission_prompt.dart';
 import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
 import 'package:eros_app/features/wallet/presentation/screens/purchase_tokens_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/venue_ranking_screen.dart';
@@ -274,6 +276,17 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
       ref
           .read(walletBalanceProvider.notifier)
           .updateBalance(response.newBalance);
+
+      // Once per user, before moving on: whoever forgets to confirm the date loses this deposit,
+      // and the reminder is a push.
+      await maybeShowPushPermissionPrompt(
+        context,
+        ref,
+        uid: widget.currentUid,
+        partnerName: widget.dateDetail.partnerName,
+        reason: PushPromptReason.confirmReminders,
+      );
+      if (!mounted) return;
 
       if (response.transitionedToRanking) {
         // Both paid! Show success and push to venue ranking

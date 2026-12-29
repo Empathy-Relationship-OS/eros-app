@@ -14,6 +14,7 @@ import 'package:eros_app/features/dates/presentation/providers/presence_provider
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/dates/presentation/widgets/deadline_countdown.dart';
+import 'package:eros_app/core/notifications/push_prompt_store.dart';
 import 'package:eros_app/features/dates/presentation/widgets/push_permission_prompt.dart';
 import 'package:eros_app/features/dates/presentation/widgets/refresh_at.dart';
 
@@ -140,6 +141,7 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
         ref,
         uid: widget.currentUid,
         partnerName: partnerName,
+        reason: PushPromptReason.messages,
       );
       if (mounted) _refresh();
     } on VerificationRequiredFailure {

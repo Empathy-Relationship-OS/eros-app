@@ -2,8 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 
-/// Remembers, per user uid on this device, that the "Turn on notifications" prompt (RFC-006 §6.4)
-/// has been shown, so it's shown once.
+/// Why the app is asking to turn on notifications. Each reason is asked about once.
+enum PushPromptReason {
+  /// After paying a deposit: reminders to confirm the date.
+  confirmReminders('push_reminder_prompt_shown_'),
+
+  /// After confirming a date: the other person's messages (RFC-006 §6.4).
+  messages('push_prompt_shown_');
+
+  const PushPromptReason(this._keyPrefix);
+
+  final String _keyPrefix;
+}
+
+/// Remembers, per user uid on this device, that the "Turn on notifications" prompt has been shown
+/// for a [PushPromptReason], so it's shown once for each.
 ///
 /// The key is per-user, so `SignOutService` clears it with the rest of the user's data.
 class PushPromptStore {
@@ -11,11 +24,13 @@ class PushPromptStore {
 
   final SharedPreferences _prefs;
 
-  static String shownKey(String uid) => 'push_prompt_shown_$uid';
+  static String shownKey(String uid, PushPromptReason reason) => '${reason._keyPrefix}$uid';
 
-  bool hasShown(String uid) => _prefs.getBool(shownKey(uid)) ?? false;
+  bool hasShown(String uid, PushPromptReason reason) =>
+      _prefs.getBool(shownKey(uid, reason)) ?? false;
 
-  Future<void> markShown(String uid) => _prefs.setBool(shownKey(uid), true);
+  Future<void> markShown(String uid, PushPromptReason reason) =>
+      _prefs.setBool(shownKey(uid, reason), true);
 }
 
 final pushPromptStoreProvider = Provider<PushPromptStore>((ref) {
