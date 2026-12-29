@@ -204,6 +204,61 @@ void main() {
       );
     });
 
+    // The server only leaves a date waiting this late if its table was booked after the deadline.
+    // Nobody loses a deposit on that date.
+    testWidgets('a table booked late is still possible, with no warning', (tester) async {
+      final api = apiFor(
+        'AWAITING_PRESENCE_CONFIRMATION',
+        partner: true,
+        startsIn: const Duration(hours: 2),
+      )..responses[_confirmRequest] = presenceJson(me: true, partner: true);
+      await pumpDate(tester, api);
+
+      expect(find.text(DatesCopy.presenceAfterDeadline), findsOneWidget);
+      expect(find.text(DatesCopy.presencePartnerConfirmed('Sam')), findsOneWidget);
+      expect(find.textContaining('deposit'), findsNothing);
+      expect(find.text('Refreshing'), findsNothing);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(count(api, _confirmRequest), 1);
+    });
+
+    testWidgets('the status explanation has no warning for a table booked late', (tester) async {
+      Future<void> openExplanation(Duration startsIn) async {
+        await tester.pumpWidget(const SizedBox());
+        await pumpDate(tester, apiFor('AWAITING_PRESENCE_CONFIRMATION', startsIn: startsIn));
+        await tester.tap(find.byIcon(Icons.info_outline));
+        await tester.pumpAndSettle();
+      }
+
+      await openExplanation(const Duration(hours: 20));
+      expect(find.text('Final check. ${DatesCopy.presenceRule}'), findsOneWidget);
+
+      await openExplanation(const Duration(hours: 2));
+      expect(find.text('Final check. ${DatesCopy.presenceAfterDeadline}'), findsOneWidget);
+      expect(find.textContaining('deposit'), findsNothing);
+    });
+
+    testWidgets('the warning goes once the deadline passes, and a failed refresh is tried again',
+        (tester) async {
+      final api = apiFor(
+        'AWAITING_PRESENCE_CONFIRMATION',
+        startsIn: const Duration(hours: 3, seconds: 30),
+      );
+      await pumpDate(tester, api);
+      expect(find.textContaining('you lose your deposit'), findsOneWidget);
+
+      api.responses[dateRequest] = const NetworkException('offline');
+      await passTime(tester, const Duration(minutes: 1));
+      expect(find.textContaining('you lose your deposit'), findsNothing);
+      expect(find.text(DatesCopy.presenceAfterDeadline), findsOneWidget);
+
+      api.responses[dateRequest] = dateJson('CANCELLED');
+      await passTime(tester, const Duration(minutes: 1));
+      expect(find.text(DatesCopy.cancelledHeading), findsOneWidget);
+    });
+
     testWidgets('is still possible when the status can\'t be read', (tester) async {
       final api = apiFor('AWAITING_PRESENCE_CONFIRMATION')
         ..responses[_presenceRequest] = const NetworkException('offline')

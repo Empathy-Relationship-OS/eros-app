@@ -410,7 +410,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
     return DateStatusPill(
       text: pillText,
       tone: tone,
-      onInfoTap: () => _showStatusExplanation(context, dateDetail.state),
+      onInfoTap: () => _showStatusExplanation(context, dateDetail),
     );
   }
 
@@ -656,8 +656,11 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
     );
   }
 
-  void _showStatusExplanation(BuildContext context, DateState state) {
-    final explanation = DatesCopy.statusPillExplanation(state);
+  void _showStatusExplanation(BuildContext context, DateDetail dateDetail) {
+    final explanation = DatesCopy.statusPillExplanation(
+      dateDetail.state,
+      pastPresenceDeadline: dateDetail.isPastPresenceDeadline(ServerClock.instance.now()),
+    );
     if (explanation.isEmpty) return;
 
     showModalBottomSheet(

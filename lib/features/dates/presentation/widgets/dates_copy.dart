@@ -100,7 +100,9 @@ class DatesCopy {
   // STATUS PILL EXPLANATIONS (UI-4)
   // ====================
 
-  static String statusPillExplanation(DateState state) {
+  /// [pastPresenceDeadline] is for a date still being confirmed after the deadline to: see
+  /// [presenceAfterDeadline].
+  static String statusPillExplanation(DateState state, {bool pastPresenceDeadline = false}) {
     switch (state) {
       case DateState.awaitingAvailability:
         return 'Both of you pick times you\'re free over the next three weeks. We find the earliest one that works for you both. If nothing overlaps you each get one more go.';
@@ -119,7 +121,7 @@ class DatesCopy {
         return 'Your table is booked. $presenceRule';
 
       case DateState.awaitingPresenceConfirmation:
-        return 'Final check. $presenceRule';
+        return 'Final check. ${pastPresenceDeadline ? presenceAfterDeadline : presenceRule}';
 
       case DateState.ready:
         return 'All set. Enjoy it.';
@@ -330,6 +332,13 @@ class DatesCopy {
 
   static String presenceDeadline(String time) =>
       'Confirm by $time. If you don\'t, the date is cancelled and you lose your deposit.';
+
+  /// Instead of [presenceRule] and [presenceDeadline] once the deadline has passed. The server ends
+  /// an unconfirmed date then, unless its table was only booked after the deadline: that date goes
+  /// ahead and costs nobody a deposit. It says nothing about deposits, because the app may not have
+  /// heard yet that the date has ended.
+  static const String presenceAfterDeadline =
+      'Confirm you\'re coming. Your chat opens once you both have.';
 
   static String presencePartnerConfirmed(String partnerName) => '$partnerName has confirmed.';
 

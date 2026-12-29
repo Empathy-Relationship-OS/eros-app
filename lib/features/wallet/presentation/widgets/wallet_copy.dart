@@ -17,6 +17,15 @@ class WalletCopy {
   static const String packageRefundRule =
       'A package is refunded whole. Once one of its tokens is used, the rest can\'t be refunded.';
 
+  /// What cancelling a date does to the deposits, as the backend applies it. There is no way to
+  /// move a date to another time.
+  static const String cancelBeforeBothPaid =
+      'Dates can\'t be rescheduled. If either of you cancels before you\'ve both paid your '
+      'deposits, anything paid is refunded.';
+  static const String cancelAfterBothPaid =
+      'Once you\'ve both paid, whoever cancels loses their deposit and the other person gets '
+      'theirs back.';
+
   /// The action on a purchase that may still be refundable.
   static const String requestRefund = 'Request refund';
 

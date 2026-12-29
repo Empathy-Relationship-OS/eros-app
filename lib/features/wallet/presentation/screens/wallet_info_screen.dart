@@ -93,13 +93,11 @@ class WalletInfoScreen extends ConsumerWidget {
                 ),
                 _InfoItem(
                   icon: Icons.event_outlined,
-                  text:
-                      'You can reschedule up to 24 hours before the date to receive a refund; after that, refunds are not available.',
+                  text: WalletCopy.cancelBeforeBothPaid,
                 ),
                 _InfoItem(
                   icon: Icons.local_drink_outlined,
-                  text:
-                      'Once a date is scheduled, the token used is non-refundable if you cancel. However, if your date cancels, you will receive a refund.',
+                  text: WalletCopy.cancelAfterBothPaid,
                 ),
               ],
             ),
