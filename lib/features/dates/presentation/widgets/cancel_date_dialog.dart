@@ -7,6 +7,7 @@ import 'package:eros_app/core/utils/user_text.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/providers/cancel_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
+import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/dates/presentation/widgets/token_amount.dart';
 import 'package:eros_app/features/safety/data/models/safety_models.dart';
 import 'package:eros_app/features/safety/presentation/providers/report_provider.dart';
@@ -88,23 +89,21 @@ class _CancelDateDialogState extends ConsumerState<CancelDateDialog> {
     switch (tier) {
       case CancellationTier.preCommitment:
         return (
-          title: 'Cancel this date?',
-          body:
-              'Anything you\'ve paid comes straight back to you. $partnerName will be told the date is off.',
+          title: DatesCopy.cancelPreCommitmentTitle,
+          body: DatesCopy.cancelPreCommitmentBody(partnerName),
         );
 
       case CancellationTier.postCommitment:
         return (
-          title: 'Cancel and lose your deposit?',
-          body:
-              'You\'ve both committed, so cancelling now means your $tokenCost deposit goes to $partnerName and yours is not refunded.',
+          title: DatesCopy.cancelPostCommitmentTitle,
+          body: DatesCopy.cancelPostCommitmentBody(partnerName, tokenCost),
         );
 
       case CancellationTier.late:
         return (
-          title: 'Cancel and lose your deposit?',
-          body:
-              'You\'ve both committed, so cancelling now means your $tokenCost deposit goes to $partnerName and yours is not refunded.\n\nThis is a late cancellation.',
+          title: DatesCopy.cancelPostCommitmentTitle,
+          body: '${DatesCopy.cancelPostCommitmentBody(partnerName, tokenCost)}\n\n'
+              '${DatesCopy.cancelLateExtra}',
         );
     }
   }

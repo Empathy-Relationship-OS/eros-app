@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
+import 'package:eros_app/core/time/server_clock.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
@@ -21,6 +22,9 @@ import 'package:eros_app/features/dates/presentation/widgets/refresh_at.dart';
 /// Anyone who hasn't confirmed by [DateDetail.presenceDeadline] loses their deposit, so the
 /// button is there whenever we don't know that the viewer has confirmed, including when the
 /// status can't be read. The server answers 409 if there is nothing left to confirm.
+///
+/// A date whose table was booked after that deadline has no such rule, and is still confirmed here
+/// (see [DatesCopy.presenceAfterDeadline]).
 ///
 /// The verification wall replaces the whole panel (VF-F4): the date screen decides that.
 class PresencePanel extends ConsumerStatefulWidget {
@@ -48,6 +52,7 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
     final status = presence.valueOrNull;
     final partnerName = widget.dateDetail.partnerName;
     final deadline = widget.dateDetail.presenceDeadline;
+    final isLate = widget.dateDetail.isPastPresenceDeadline(ServerClock.instance.now());
     final hint = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
 
     if (_answer != null || (status != null && status.me(widget.currentUid).confirmed)) {
@@ -68,7 +73,14 @@ class _PresencePanelState extends ConsumerState<PresencePanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (deadline != null) ...[
+        if (deadline != null && isLate) ...[
+          RefreshAt(
+            time: deadline,
+            onReached: _refresh,
+            child: Text(DatesCopy.presenceAfterDeadline(partnerName), style: hint),
+          ),
+          const SizedBox(height: 12),
+        ] else if (deadline != null) ...[
           DeadlineCountdown(deadline: deadline, onExpired: _refresh),
           const SizedBox(height: 8),
           Text(DatesCopy.presenceDeadline(DateFormats.formatDateTime(deadline)), style: hint),

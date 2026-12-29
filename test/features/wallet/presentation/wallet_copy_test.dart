@@ -73,6 +73,15 @@ void main() {
       expect(find.text(WalletCopy.packageRefundRule), findsOneWidget);
       expect(find.text(WalletCopy.packSaving), findsOneWidget);
       expect(find.textContaining('32%'), findsNothing);
+      // The backend's cancellation rule: who loses a deposit depends on both having paid, not on
+      // how long is left, and a date can't be moved.
+      expect(find.text(WalletCopy.cancelBeforeBothPaid), findsOneWidget);
+      expect(find.text(WalletCopy.cancelAfterBothPaid), findsOneWidget);
+      expect(find.textContaining('24 hours'), findsNothing);
+      expect(find.textContaining('can reschedule'), findsNothing);
+      // Cancelling costs the deposit and nothing else.
+      expect(find.textContaining('frozen'), findsNothing);
+      expect(find.textContaining('badges'), findsNothing);
       expect(find.textContaining('unless you cancel the date yourself'), findsNothing);
     });
   });
