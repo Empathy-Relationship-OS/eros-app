@@ -33,6 +33,15 @@
 				<string>com.googleusercontent.apps.785930119954-hhfjlgptdm404siatsras7p4gk0gltu0</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!-- Banks return to the app through this after approving a card payment: StripeConfig.iosReturnScheme -->
+				<string>com.eros.erosapp</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>

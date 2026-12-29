@@ -144,6 +144,24 @@ flutter build appbundle \
   (`applicationId` in `android/app/build.gradle.kts`) can never change.
 - Every upload needs a higher build number: the part after `+` in `version` in `pubspec.yaml`.
 
+## Apple Pay and Google Pay
+
+The payment screen shows Apple Pay on iPhones and Google Pay on Android phones that have it set up,
+above the card field. Both go through Stripe and need no backend settings. Builds with a Stripe test
+key charge nothing.
+
+**Before Apple Pay works on a real iPhone** (the simulator works without this):
+1. In [Apple Developer](https://developer.apple.com/account/resources/identifiers/list/merchant),
+   register the merchant ID `merchant.com.meetmymuse`.
+2. On App ID `com.eros.erosApp`, turn on **Apple Pay Payment Processing** and pick that merchant ID.
+   Until then, signing a build for a real iPhone fails, because the app asks for it.
+3. In the Stripe dashboard, add an Apple Pay certificate for iOS: Stripe gives you a file to upload to
+   the merchant ID, and Apple gives you a certificate to upload back.
+
+**Before Google Pay takes real money:** in the
+[Google Pay & Wallet Console](https://pay.google.com/business/console), ask for production access for
+`com.eros.eros_app`. The app has to be in Play Console first. Test payments work without it.
+
 ## Map tiles
 
 The starting-point map (date preferences, RFC-005 §6.5) uses `flutter_map` with a hosted tile

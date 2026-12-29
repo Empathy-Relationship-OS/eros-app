@@ -20,10 +20,10 @@ class StripeService {
       Stripe.publishableKey = StripeConfig.publishableKey;
 
       // Set Apple Pay merchant identifier (iOS only)
-      // Note: Stripe.merchantIdentifier is for Apple Pay's merchant ID only.
-      // Google Pay (Android) uses a separate Google Merchant ID configured via GooglePayConfiguration.
       if (Platform.isIOS) {
         Stripe.merchantIdentifier = StripeConfig.applePayMerchantId;
+        // Closes the bank's approval page and comes back to the app once the user has approved
+        Stripe.urlScheme = StripeConfig.iosReturnScheme;
         _logger.d('🍎 Apple Pay merchant identifier set');
       }
 
@@ -60,6 +60,59 @@ class StripeService {
     }
   }
 
+  /// Whether this phone can pay with Apple Pay (iPhone) or Google Pay (Android) right now.
+  ///
+  /// False on any error: the card field always works, so a problem here must not block paying.
+  Future<bool> isPlatformPayAvailable() async {
+    try {
+      return await Stripe.instance.isPlatformPaySupported(
+        googlePay: Platform.isIOS
+            ? null
+            : IsGooglePaySupportedParams(testEnv: StripeConfig.googlePayTestMode),
+      );
+    } catch (e) {
+      _logger.w('Could not check for Apple Pay or Google Pay', error: e);
+      return false;
+    }
+  }
+
+  /// Opens the Apple Pay or Google Pay sheet and returns the payment method ID the user approved.
+  ///
+  /// Nothing is charged yet: the backend creates the payment and [confirmPayment] confirms it, the
+  /// same as for a card. Throws a [StripeException] with [FailureCode.Canceled] if the user closes
+  /// the sheet.
+  Future<String> createPlatformPayPaymentMethod({
+    required int amountInMinorUnits,
+    required String currency,
+  }) async {
+    final params = Platform.isIOS
+        ? PlatformPayPaymentMethodParams.applePay(
+            applePayParams: ApplePayParams(
+              merchantCountryCode: StripeConfig.merchantCountryCode,
+              currencyCode: currency,
+              cartItems: [
+                // Apple shows the last item as "Pay <label>"
+                ApplePayCartSummaryItem.immediate(
+                  label: StripeConfig.merchantDisplayName,
+                  amount: (amountInMinorUnits / 100).toStringAsFixed(2),
+                ),
+              ],
+            ),
+          )
+        : PlatformPayPaymentMethodParams.googlePay(
+            googlePayParams: GooglePayParams(
+              testEnv: StripeConfig.googlePayTestMode,
+              merchantCountryCode: StripeConfig.merchantCountryCode,
+              currencyCode: currency,
+              merchantName: StripeConfig.merchantDisplayName,
+            ),
+            googlePayPaymentMethodParams: GooglePayPaymentMethodParams(amount: amountInMinorUnits),
+          );
+
+    final result = await Stripe.instance.createPlatformPayPaymentMethod(params: params);
+    return result.paymentMethod.id;
+  }
+
   /// Confirm a payment intent with client secret
   ///
   /// This completes the payment flow after the backend creates the PaymentIntent.
@@ -68,9 +121,11 @@ class StripeService {
   ///
   /// Parameters:
   /// - [clientSecret]: The client secret returned from backend (format: pi_xxxxx_secret_yyyy)
+  /// - [platformPayMethodId]: the payment method from Apple Pay or Google Pay. Without it, the card
+  ///   in the card field pays.
   ///
   /// Returns the payment intent status.
-  Future<PaymentIntentsStatus> confirmPayment(String clientSecret) async {
+  Future<PaymentIntentsStatus> confirmPayment(String clientSecret, {String? platformPayMethodId}) async {
     try {
       _logger.d('🔐 Retrieving and handling payment intent');
 
@@ -98,25 +153,22 @@ class StripeService {
       switch (paymentIntent.status) {
         case PaymentIntentsStatus.RequiresConfirmation:
         case PaymentIntentsStatus.RequiresPaymentMethod:
-          // Confirm with the card in the card field. RequiresPaymentMethod means an earlier card was
-          // declined: a retry pays the same intent with the new card, so it can't charge twice.
+        case PaymentIntentsStatus.RequiresAction:
+          // Confirm with what the user just chose. RequiresPaymentMethod means an earlier card was
+          // declined, and RequiresAction that its bank approval was left unfinished. Both retries
+          // pay the same intent with the new choice, so they can't charge twice. confirmPayment
+          // shows the bank's approval page itself when it's needed.
           _logger.d('🔐 Confirming payment intent on client');
           final confirmedIntent = await Stripe.instance.confirmPayment(
             paymentIntentClientSecret: clientSecret,
-            data: const PaymentMethodParams.card(
-              paymentMethodData: PaymentMethodData(),
-            ),
+            data: platformPayMethodId == null
+                ? const PaymentMethodParams.card(paymentMethodData: PaymentMethodData())
+                : PaymentMethodParams.cardFromMethodId(
+                    paymentMethodData:
+                        PaymentMethodDataCardFromMethod(paymentMethodId: platformPayMethodId),
+                  ),
           );
           _logger.d('✅ Payment confirmed: ${confirmedIntent.status}');
-          return confirmedIntent.status;
-
-        case PaymentIntentsStatus.RequiresAction:
-          // Handle 3D Secure or other authentication
-          _logger.d('🔒 Authentication required, handling next action');
-          final confirmedIntent = await Stripe.instance.handleNextAction(
-            clientSecret,
-          );
-          _logger.d('✅ Payment authenticated: ${confirmedIntent.status}');
           return confirmedIntent.status;
 
         case PaymentIntentsStatus.Succeeded:

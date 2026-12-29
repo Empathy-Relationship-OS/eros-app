@@ -2,8 +2,10 @@ import 'package:eros_app/features/wallet/data/repositories/wallet_repository.dar
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
 import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.dart';
+import 'package:eros_app/features/wallet/services/stripe_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,7 +44,7 @@ void main() {
   test('Stripe is ready before the purchase reaches the payment screen', () async {
     await container.read(purchaseProvider.notifier).initializePurchase();
 
-    expect(stripeCalls, ['initialise']);
+    expect(stripeCalls, ['initialise', 'isPlatformPaySupported']);
     final state = container.read(purchaseProvider);
     expect(state.step, PurchaseFlowStep.enterPayment);
     expect(state.idempotencyKey, isNotNull);
@@ -62,6 +64,182 @@ void main() {
     expect(container.read(purchaseProvider).step, PurchaseFlowStep.enterPayment);
     expect(container.read(purchaseProvider).errorMessage, isNull);
   });
+
+  group('paying with Apple Pay or Google Pay', () {
+    late _FakeStripe stripe;
+    late _RecordingWalletRepository wallet;
+
+    Future<PurchaseNotifier> atPayment({String currency = 'gbp'}) async {
+      stripe = _FakeStripe();
+      wallet = _RecordingWalletRepository();
+      container = ProviderContainer(
+        overrides: [
+          walletRepositoryProvider.overrideWithValue(wallet),
+          stripeServiceProvider.overrideWithValue(stripe),
+          walletCurrencyProvider.overrideWithValue(currency),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(purchaseProvider, (_, _) {});
+      final notifier = container.read(purchaseProvider.notifier)
+        ..selectPackage(TokenPackageType.popular)
+        ..setAcceptedTerms(true);
+      await notifier.initializePurchase();
+      return notifier;
+    }
+
+    test('the payment screen knows whether the phone has it', () async {
+      final notifier = await atPayment();
+
+      expect(notifier.state.platformPayAvailable, isTrue);
+    });
+
+    test('the sheet asks for the pack price, and what it approved pays', () async {
+      final notifier = await atPayment(currency: 'usd');
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(stripe.sheet, (2000, 'USD'));
+      expect(wallet.paymentMethodIds, ['pm_wallet']);
+      expect(stripe.confirmedWith, ['pm_wallet']);
+      expect(notifier.state.step, PurchaseFlowStep.completed);
+    });
+
+    test('closing the sheet buys nothing and shows no error', () async {
+      final notifier = await atPayment();
+      stripe.sheetError = FailureCode.Canceled;
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(wallet.paymentMethodIds, isEmpty);
+      expect(notifier.state.step, PurchaseFlowStep.enterPayment);
+      expect(notifier.state.isProcessing, isFalse);
+      expect(notifier.state.errorMessage, isNull);
+    });
+
+    test('if the sheet fails, the user is told and nothing is bought', () async {
+      final notifier = await atPayment();
+      stripe.sheetError = FailureCode.Failed;
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(wallet.paymentMethodIds, isEmpty);
+      expect(notifier.state.step, PurchaseFlowStep.failed);
+      expect(notifier.state.errorMessage, isNotNull);
+    });
+
+    test('waits for the new tokens to reach the balance before saying it worked', () async {
+      PurchaseNotifier.creditCheckInterval = Duration.zero;
+      final notifier = await atPayment();
+      await container.read(walletBalanceProvider.notifier).fetchBalance();
+      wallet.creditedAfterChecks = 3;
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(container.read(walletBalanceProvider).balance!.balance, 103);
+      expect(notifier.state.step, PurchaseFlowStep.completed);
+    });
+
+    test('a late credit does not turn a paid purchase into a failure', () async {
+      PurchaseNotifier.creditCheckInterval = Duration.zero;
+      final notifier = await atPayment();
+      await container.read(walletBalanceProvider.notifier).fetchBalance();
+      wallet.creditedAfterChecks = 1000;
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(wallet.balanceChecks, 1 + PurchaseNotifier.creditChecks);
+      expect(notifier.state.step, PurchaseFlowStep.completed);
+    });
+
+    test('a card is still paid from the card field', () async {
+      final notifier = await atPayment();
+
+      await notifier.executePurchase();
+
+      expect(stripe.sheet, isNull);
+      expect(wallet.paymentMethodIds, ['pm_card']);
+      expect(stripe.confirmedWith, [null]);
+    });
+  });
+}
+
+/// Approves or refuses the Apple Pay or Google Pay sheet, and records how the payment is confirmed.
+class _FakeStripe extends StripeService {
+  FailureCode? sheetError;
+  (int, String)? sheet;
+  final confirmedWith = <String?>[];
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> isPlatformPayAvailable() async => true;
+
+  @override
+  Future<String> createPaymentMethod() async => 'pm_card';
+
+  @override
+  Future<String> createPlatformPayPaymentMethod({
+    required int amountInMinorUnits,
+    required String currency,
+  }) async {
+    if (sheetError case final code?) {
+      throw StripeException(error: LocalizedErrorMessage(code: code, message: 'sheet'));
+    }
+    sheet = (amountInMinorUnits, currency);
+    return 'pm_wallet';
+  }
+
+  @override
+  Future<PaymentIntentsStatus> confirmPayment(
+    String clientSecret, {
+    String? platformPayMethodId,
+  }) async {
+    confirmedWith.add(platformPayMethodId);
+    return PaymentIntentsStatus.Succeeded;
+  }
+}
+
+/// Records which payment method each purchase used.
+class _RecordingWalletRepository extends _UnusedWalletRepository {
+  final paymentMethodIds = <String>[];
+
+  /// How many balance checks after paying it takes for the 3 tokens to show up
+  int creditedAfterChecks = 1;
+  int balanceChecks = 0;
+  int _checksSincePaying = 0;
+
+  @override
+  Future<WalletBalance> getBalance() async {
+    balanceChecks++;
+    final credited = paymentMethodIds.isNotEmpty && ++_checksSincePaying >= creditedAfterChecks;
+    return WalletBalance(
+      balance: credited ? 103 : 100,
+      pendingBalance: 0,
+      lifetimeSpent: 0,
+      lifetimePurchased: credited ? 3 : 0,
+      currency: 'GBP',
+    );
+  }
+
+  @override
+  Future<PurchaseResponse> purchaseTokens({
+    required TokenPackageType packageType,
+    required String paymentMethodId,
+    required String idempotencyKey,
+    required bool acceptedTerms,
+  }) async {
+    paymentMethodIds.add(paymentMethodId);
+    return PurchaseResponse(
+      clientSecret: 'pi_1_secret_2',
+      paymentIntentId: 'pi_1',
+      amount: packageType.priceInMinorUnits.toDouble(),
+      currency: 'gbp',
+      tokenAmount: packageType.tokens.toDouble(),
+      status: 'requires_confirmation',
+    );
+  }
 }
 
 /// Nothing is bought here, so the wallet is never called.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:logger/logger.dart';
@@ -45,6 +46,9 @@ class PurchaseState {
   final PurchaseResponse? purchaseResponse;
   final String? idempotencyKey;
 
+  /// Whether this phone can pay with Apple Pay or Google Pay
+  final bool platformPayAvailable;
+
   const PurchaseState({
     this.step = PurchaseFlowStep.selectPackage,
     this.selectedPackage,
@@ -53,6 +57,7 @@ class PurchaseState {
     this.errorMessage,
     this.purchaseResponse,
     this.idempotencyKey,
+    this.platformPayAvailable = false,
   });
 
   bool get hasError => errorMessage != null;
@@ -66,6 +71,7 @@ class PurchaseState {
     String? errorMessage,
     PurchaseResponse? purchaseResponse,
     String? idempotencyKey,
+    bool? platformPayAvailable,
     bool clearError = false,
     bool clearPackage = false,
   }) {
@@ -77,6 +83,7 @@ class PurchaseState {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       purchaseResponse: purchaseResponse ?? this.purchaseResponse,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      platformPayAvailable: platformPayAvailable ?? this.platformPayAvailable,
     );
   }
 }
@@ -92,6 +99,12 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
   final IdempotencyManager _idempotencyManager;
   final Ref _ref;
   final Logger _logger = Logger();
+
+  /// How often, and how many times, a paid purchase is checked for in the balance
+  @visibleForTesting
+  static Duration creditCheckInterval = const Duration(seconds: 1);
+  @visibleForTesting
+  static const creditChecks = 6;
 
   PurchaseNotifier(
     this._walletRepository,
@@ -124,11 +137,13 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
     try {
       // The payment screen's card field needs Stripe ready before it's shown
       await _stripeService.initialize();
+      final platformPayAvailable = await _stripeService.isPlatformPayAvailable();
 
       // Get or create idempotency key scoped to this package
       final key = await _idempotencyManager.getCurrentPurchaseKey(state.selectedPackage!);
       state = state.copyWith(
         idempotencyKey: key,
+        platformPayAvailable: platformPayAvailable,
         step: PurchaseFlowStep.enterPayment,
         clearError: true,
       );
@@ -144,11 +159,12 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
   /// Execute the purchase flow
   ///
   /// This handles the complete payment flow:
-  /// 1. Create payment method with Stripe
+  /// 1. Create payment method with Stripe: from the card field, or with [usePlatformPay] from the
+  ///    Apple Pay or Google Pay sheet
   /// 2. Call backend to create payment intent
   /// 3. Confirm payment with Stripe
   /// 4. Refresh wallet balance
-  Future<void> executePurchase() async {
+  Future<void> executePurchase({bool usePlatformPay = false}) async {
     if (!state.canProceed) {
       _logger.w('⚠️  Cannot proceed - package not selected or terms not accepted');
       return;
@@ -162,6 +178,7 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
       return;
     }
 
+    final purchasedBefore = _lifetimePurchased;
     state = state.copyWith(
       isProcessing: true,
       step: PurchaseFlowStep.processing,
@@ -171,7 +188,18 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
     try {
       // Step 1: Create payment method
       _logger.d('💳 Creating payment method...');
-      final paymentMethodId = await _stripeService.createPaymentMethod();
+      final String paymentMethodId;
+      if (usePlatformPay) {
+        final approvedId = await _approveWithPlatformPay();
+        if (approvedId == null) {
+          // They closed the sheet, so nothing failed: back to choosing how to pay
+          state = state.copyWith(isProcessing: false, step: PurchaseFlowStep.enterPayment);
+          return;
+        }
+        paymentMethodId = approvedId;
+      } else {
+        paymentMethodId = await _stripeService.createPaymentMethod();
+      }
 
       // Step 2: Call backend to create payment intent
       _logger.d('🌐 Creating payment intent on backend...');
@@ -188,6 +216,7 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
       _logger.d('🔐 Confirming payment with Stripe...');
       final paymentStatus = await _stripeService.confirmPayment(
         purchase.clientSecret,
+        platformPayMethodId: usePlatformPay ? paymentMethodId : null,
       );
 
       // Step 4: Handle result
@@ -197,8 +226,7 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
         // Clear idempotency key only on success
         await _idempotencyManager.clearCurrentPurchaseKey(state.selectedPackage!);
 
-        // Refresh balance
-        await _ref.read(walletBalanceProvider.notifier).refresh();
+        await _refreshUntilCredited(purchasedBefore);
 
         // Refresh transaction history
         await _ref.read(transactionHistoryProvider.notifier).refresh();
@@ -261,6 +289,37 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
         step: PurchaseFlowStep.failed,
         errorMessage: 'An unexpected error occurred. Please try again.',
       );
+    }
+  }
+
+  double? get _lifetimePurchased =>
+      _ref.read(walletBalanceProvider).balance?.lifetimePurchased;
+
+  /// Refreshes the balance until the new tokens are in it, so the wallet doesn't look unchanged right
+  /// after paying. The backend adds them when Stripe tells it about the payment, a moment after
+  /// Stripe tells us. Gives up after [creditChecks]: the payment went through either way.
+  Future<void> _refreshUntilCredited(double? purchasedBefore) async {
+    for (var check = 1;; check++) {
+      await _ref.read(walletBalanceProvider.notifier).refresh();
+      final purchased = _lifetimePurchased;
+      final credited =
+          purchasedBefore == null || (purchased != null && purchased > purchasedBefore);
+      if (credited || check == creditChecks) return;
+      await Future<void>.delayed(creditCheckInterval);
+    }
+  }
+
+  /// The payment method approved in the Apple Pay or Google Pay sheet, or null if the user closed it.
+  Future<String?> _approveWithPlatformPay() async {
+    try {
+      return await _stripeService.createPlatformPayPaymentMethod(
+        amountInMinorUnits: state.selectedPackage!.priceInMinorUnits,
+        // The payment screen only offers this once the wallet's currency is known
+        currency: _ref.read(walletCurrencyProvider)!.toUpperCase(),
+      );
+    } on StripeException catch (e) {
+      if (e.error.code == FailureCode.Canceled) return null;
+      rethrow;
     }
   }
 
