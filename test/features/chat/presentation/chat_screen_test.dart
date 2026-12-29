@@ -1,5 +1,7 @@
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/core/notifications/active_chat_provider.dart';
+import 'package:eros_app/core/notifications/messaging_client.dart';
+import 'package:eros_app/core/notifications/push_opt_out_store.dart';
 import 'package:eros_app/features/chat/data/models/chat_models.dart';
 import 'package:eros_app/features/chat/data/repositories/chat_repository.dart';
 import 'package:eros_app/features/chat/presentation/providers/chat_screen_providers.dart';
@@ -9,13 +11,26 @@ import 'package:eros_app/features/chat/presentation/widgets/chat_copy.dart';
 import 'package:eros_app/features/chat/presentation/widgets/contact_tip_sheet.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/safety/presentation/screens/report_sheet.dart';
+import 'package:eros_app/features/settings/data/services/notification_permission_service.dart';
+import 'package:eros_app/features/settings/presentation/providers/app_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/notifications/fake_messaging.dart';
 import '../chat_test_harness.dart';
 import '../fake_chat_repository.dart';
+
+class _FakeDeviceSettings extends NotificationPermissionService {
+  int opened = 0;
+
+  @override
+  Future<bool> openAppSettingsPage() async {
+    opened++;
+    return true;
+  }
+}
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
@@ -23,13 +38,17 @@ Future<ProviderContainer> _pump(
   DateDetail? date,
   bool notificationsEnabled = true,
   Map<String, Object> prefs = const {},
+  List<Override> extraOverrides = const [],
 }) async {
-  final overrides = await chatOverrides(
-    chat: chat,
-    date: date ?? chatDate(),
-    notificationsEnabled: notificationsEnabled,
-    prefs: prefs,
-  );
+  final overrides = [
+    ...await chatOverrides(
+      chat: chat,
+      date: date ?? chatDate(),
+      notificationsEnabled: notificationsEnabled,
+      prefs: prefs,
+    ),
+    ...extraOverrides,
+  ];
   final container = _container = ProviderContainer(overrides: overrides);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -148,9 +167,62 @@ void main() {
       await _pump(tester, FakeChatRepository(), notificationsEnabled: false);
 
       expect(find.text(ChatCopy.notificationsOff('Alex')), findsOneWidget);
-      expect(find.text(ChatCopy.openSettings), findsOneWidget);
+      expect(find.text(ChatCopy.turnOnNotifications), findsOneWidget);
 
       await _close(tester);
+    });
+
+    group('"Turn on" in the notifications banner', () {
+      Future<(FakeMessagingClient, _FakeDeviceSettings)> tapTurnOn(
+        WidgetTester tester,
+        FakeMessagingClient messaging, {
+        bool turnedOff = false,
+      }) async {
+        final settings = _FakeDeviceSettings();
+        await _pump(
+          tester,
+          FakeChatRepository(),
+          notificationsEnabled: false,
+          prefs: {if (turnedOff) PushOptOutStore.key: true},
+          extraOverrides: [
+            messagingClientProvider.overrideWithValue(messaging),
+            notificationPermissionServiceProvider.overrideWithValue(settings),
+          ],
+        );
+        await tester.tap(find.text(ChatCopy.turnOnNotifications));
+        await tester.pump();
+        await tester.pump();
+        await _close(tester);
+        return (messaging, settings);
+      }
+
+      testWidgets('asks when the system has not asked yet', (tester) async {
+        final (messaging, settings) = await tapTurnOn(tester, FakeMessagingClient());
+
+        expect(messaging.requestPermissionCalls, 1);
+        expect(settings.opened, 0);
+      });
+
+      testWidgets('opens the device settings once refused', (tester) async {
+        final (messaging, settings) = await tapTurnOn(
+          tester,
+          FakeMessagingClient()..permission = PushPermission.denied,
+        );
+
+        expect(messaging.requestPermissionCalls, 0);
+        expect(settings.opened, 1);
+      });
+
+      testWidgets('undoes the switch in App Settings', (tester) async {
+        final (messaging, settings) = await tapTurnOn(
+          tester,
+          FakeMessagingClient()..permission = PushPermission.granted,
+          turnedOff: true,
+        );
+
+        expect(messaging.requestPermissionCalls, 1);
+        expect(settings.opened, 0);
+      });
     });
 
     testWidgets('"Report and block" in the ⋯ menu opens the report sheet', (tester) async {

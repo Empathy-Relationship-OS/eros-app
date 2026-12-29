@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:eros_app/core/constants/user_text_limits.dart';
 import 'package:eros_app/core/notifications/active_chat_provider.dart';
+import 'package:eros_app/core/notifications/messaging_client.dart';
+import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/core/time/server_clock_provider.dart';
@@ -587,6 +589,20 @@ class _NotificationsOffBanner extends ConsumerWidget {
 
   const _NotificationsOffBanner({required this.partnerName});
 
+  /// Asks in the app when that can work. The device's settings are for a permission already
+  /// refused: until the app has asked once, iOS shows no notification settings for it at all.
+  Future<void> _turnOn(WidgetRef ref) async {
+    final push = ref.read(pushServiceProvider);
+    final settings = ref.read(notificationPermissionServiceProvider);
+    final neverAsked = await push.permissionStatus() == PushPermission.notDetermined;
+    if (neverAsked || push.isTurnedOff) {
+      final granted = await push.requestPermission() == PushPermission.granted;
+      if (ref.context.mounted) ref.invalidate(chatNotificationsEnabledProvider);
+      if (granted || neverAsked) return;
+    }
+    await settings.openAppSettingsPage();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(chatNotificationsEnabledProvider).valueOrNull ?? true;
@@ -607,8 +623,8 @@ class _NotificationsOffBanner extends ConsumerWidget {
             ),
           ),
           TextButton(
-            onPressed: () => ref.read(notificationPermissionServiceProvider).openAppSettingsPage(),
-            child: const Text(ChatCopy.openSettings),
+            onPressed: () => _turnOn(ref),
+            child: const Text(ChatCopy.turnOnNotifications),
           ),
         ],
       ),

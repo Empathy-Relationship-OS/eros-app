@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
-import 'package:eros_app/features/settings/presentation/providers/app_settings_provider.dart';
 
 /// Remembers which chats have shown the one-time "Keep it about meeting up" line.
 ///
@@ -43,8 +43,8 @@ final contactTipStoreProvider = Provider<ContactTipStore>(
   (ref) => ContactTipStore(ref.watch(sharedPreferencesProvider)),
 );
 
-/// Whether the system lets the app show notifications, for the "notifications are off"
+/// Whether notifications reach this device, for the "notifications are off"
 /// banner. The chat screen refreshes it when the app comes back to the foreground.
 final chatNotificationsEnabledProvider = FutureProvider.autoDispose<bool>(
-  (ref) => ref.watch(notificationPermissionServiceProvider).isNotificationPermissionGranted(),
+  (ref) => ref.watch(pushServiceProvider).isOn(),
 );

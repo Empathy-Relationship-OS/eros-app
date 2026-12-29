@@ -1,7 +1,9 @@
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/core/notifications/messaging_client.dart';
+import 'package:eros_app/core/notifications/push_opt_out_store.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_messaging.dart';
 
@@ -135,4 +137,143 @@ void main() {
       expect(api.posts, isEmpty);
     });
   });
+
+  group('turned off in App Settings', () {
+    late PushOptOutStore optOut;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      optOut = PushOptOutStore(await SharedPreferences.getInstance());
+      service.dispose();
+      service = PushService(
+        messaging: messaging,
+        apiClient: () => api,
+        platform: 'IOS',
+        optOut: optOut,
+      )..start();
+      messaging.permission = PushPermission.granted;
+      await service.userChanged('alice');
+      api.posts.clear();
+      messaging.log.clear();
+    });
+
+    test('takes the token off the account and deletes it', () async {
+      expect(await service.isOn(), isTrue);
+
+      expect(await service.turnOff(), isTrue);
+
+      expect(messaging.log, ['POST /users/me/devices/remove', 'deleteToken']);
+      expect(await service.isOn(), isFalse);
+    });
+
+    test('a token FCM mints afterwards is not posted, nor is one at the next sign-in', () async {
+      await service.turnOff();
+      api.posts.clear();
+
+      messaging.token = 'fcm-token-2';
+      messaging.tokenRefresh.add('fcm-token-2');
+      await pumpEventQueue();
+      await service.userChanged(null);
+      await service.userChanged('bob');
+
+      expect(api.posts, isEmpty);
+    });
+
+    test('turning them on again posts a token', () async {
+      await service.turnOff();
+      api.posts.clear();
+      messaging.token = 'fcm-token-2';
+
+      expect(await service.requestPermission(), PushPermission.granted);
+
+      expect(api.posts.single.data, {'token': 'fcm-token-2', 'platform': 'IOS'});
+      expect(await service.isOn(), isTrue);
+    });
+
+    test('a refused permission leaves them off', () async {
+      await service.turnOff();
+      api.posts.clear();
+      messaging
+        ..token = 'fcm-token-2'
+        ..permissionAfterRequest = PushPermission.denied;
+
+      await service.requestPermission();
+
+      expect(service.isTurnedOff, isTrue);
+      expect(api.posts, isEmpty);
+    });
+
+    test('deleting the token is enough when the backend call fails', () async {
+      api.error = ServerException('down');
+
+      expect(await service.turnOff(), isTrue);
+      expect(service.isTurnedOff, isTrue);
+    });
+
+    test('stays on when neither works', () async {
+      messaging.offline = true;
+
+      expect(await service.turnOff(), isFalse);
+      expect(service.isTurnedOff, isFalse);
+    });
+
+    test('having no token yet does not count as taking it off', () async {
+      messaging
+        ..token = null
+        ..deleteFails = true;
+
+      expect(await service.turnOff(), isFalse);
+    });
+
+    test('when it fails, registers again in case the server had removed the token', () async {
+      messaging.deleteFails = true;
+      api.error = ServerException('timed out');
+
+      expect(await service.turnOff(), isFalse);
+      await pumpEventQueue();
+
+      expect(api.posts.map((p) => p.path), ['/users/me/devices/remove', '/users/me/devices']);
+    });
+
+    for (final throws in [false, true]) {
+      test('stays on, and touches nothing, when it cannot be saved (throws: $throws)', () async {
+        final broken = PushService(
+          messaging: messaging,
+          apiClient: () => api,
+          platform: 'IOS',
+          optOut: PushOptOutStore(_BrokenPrefs(throws: throws)),
+        );
+        addTearDown(broken.dispose);
+
+        expect(await broken.turnOff(), isFalse);
+
+        expect(broken.isTurnedOff, isFalse);
+        expect(messaging.log, isEmpty);
+      });
+    }
+  });
+}
+
+/// Preferences that can't be saved. Like the plugin, it changes its own copy before it tries.
+class _BrokenPrefs implements SharedPreferences {
+  _BrokenPrefs({required this.throws});
+
+  final bool throws;
+  final Map<String, bool> _copy = {};
+
+  @override
+  bool? getBool(String key) => _copy[key];
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    _copy[key] = value;
+    if (throws) throw StateError('disk full');
+    return false;
+  }
+
+  @override
+  Future<void> reload() async => _copy.clear();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
