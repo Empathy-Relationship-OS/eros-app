@@ -63,20 +63,6 @@ class WalletInfoScreen extends ConsumerWidget {
 
             const SizedBox(height: 16),
 
-            // Sharing is caring Section
-            _InfoSection(
-              title: 'Sharing is caring',
-              items: [
-                _InfoItem(
-                  icon: Icons.send_outlined,
-                  text:
-                      'You can transfer your purchased tokens to friends through the helpdesk.',
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
             // Cancel policy Section
             _InfoSection(
               title: 'Cancel policy',
