@@ -240,6 +240,21 @@ void main() {
       expect(find.textContaining('deposit'), findsNothing);
     });
 
+    testWidgets('someone who has confirmed isn\'t asked to again by the status explanation',
+        (tester) async {
+      await pumpDate(
+        tester,
+        apiFor('AWAITING_PRESENCE_CONFIRMATION', me: true, startsIn: const Duration(hours: 2)),
+      );
+      await tester.tap(find.byIcon(Icons.info_outline));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Final check. You can message each other once you\'ve both confirmed.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the warning goes once the deadline passes, and a failed refresh is tried again',
         (tester) async {
       final api = apiFor(

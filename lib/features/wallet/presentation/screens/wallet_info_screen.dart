@@ -68,11 +68,6 @@ class WalletInfoScreen extends ConsumerWidget {
               title: 'Sharing is caring',
               items: [
                 _InfoItem(
-                  icon: Icons.card_giftcard_outlined,
-                  text:
-                      'You can earn free tokens by sharing your Muse link with friends.',
-                ),
-                _InfoItem(
                   icon: Icons.send_outlined,
                   text:
                       'You can transfer your purchased tokens to friends through the helpdesk.',
