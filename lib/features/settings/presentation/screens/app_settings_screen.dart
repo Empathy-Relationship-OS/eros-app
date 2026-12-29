@@ -29,6 +29,10 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    // The settings outlive this screen, and chat can turn notifications on too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(appSettingsProvider.notifier).refreshNotifications();
+    });
     // They may have changed the permission in the device's settings.
     _lifecycle = AppLifecycleListener(
       onResume: () => ref.read(appSettingsProvider.notifier).refreshNotifications(),
@@ -238,8 +242,10 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
     );
   }
 
-  void _showPermissionDeniedDialog() {
-    showDialog(
+  Future<void> _showPermissionDeniedDialog() async {
+    if (!mounted) return;
+    final notifier = ref.read(appSettingsProvider.notifier);
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Notification Permission Required'),
@@ -249,15 +255,13 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         actions: [
           TextButton(
             onPressed: () {
-              ref.read(appSettingsProvider.notifier).dismissPermissionDialog();
               Navigator.pop(context);
             },
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
-              ref.read(appSettingsProvider.notifier).dismissPermissionDialog();
-              ref.read(appSettingsProvider.notifier).openDeviceSettings();
+              notifier.openDeviceSettings();
               Navigator.pop(context);
             },
             child: const Text('Open Settings'),
@@ -265,6 +269,8 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         ],
       ),
     );
+    // However it was closed, so it can open again.
+    notifier.dismissPermissionDialog();
   }
 }
 

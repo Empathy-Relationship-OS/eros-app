@@ -52,6 +52,9 @@ class AppSettingsState {
 class AppSettingsNotifier extends AsyncNotifier<AppSettingsState> {
   AppSettingsRepository? _repository;
 
+  /// Bumped by each [toggleNotifications], so a refresh that was already reading doesn't undo it.
+  int _toggles = 0;
+
   @override
   Future<AppSettingsState> build() async {
     // Initialize SharedPreferences and repository
@@ -73,17 +76,18 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettingsState> {
     final currentState = state.valueOrNull;
     if (currentState == null || currentState.isProcessing) return;
 
+    _toggles++;
     final push = ref.read(pushServiceProvider);
     state = AsyncValue.data(currentState.copyWith(isProcessing: true, clearError: true));
 
     if (enabled) {
       final permission = await push.requestPermission();
-      final isOn = permission == PushPermission.granted;
+      final granted = permission == PushPermission.granted;
       state = AsyncValue.data(currentState.copyWith(
-        notificationsEnabled: isOn,
+        notificationsEnabled: granted && !push.isTurnedOff,
         isProcessing: false,
         clearError: true,
-        showPermissionDeniedDialog: !isOn,
+        showPermissionDeniedDialog: !granted,
       ));
     } else {
       final isOff = await push.turnOff();
@@ -99,10 +103,13 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettingsState> {
   static const turnOffFailed =
       "We couldn't turn notifications off. Check your connection and try again.";
 
-  /// Reads the switch again, for when the app comes back from the device's settings.
+  /// Reads the switch again, for when it may have changed elsewhere: in the device's settings, or
+  /// from the chat's banner.
   Future<void> refreshNotifications() async {
     if (state.valueOrNull?.isProcessing ?? true) return;
+    final toggles = _toggles;
     final isOn = await ref.read(pushServiceProvider).isOn();
+    if (toggles != _toggles) return;
     final currentState = state.valueOrNull;
     if (currentState == null || currentState.isProcessing) return;
     if (currentState.notificationsEnabled == isOn) return;

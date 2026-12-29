@@ -16,7 +16,21 @@ class PushOptOutStore {
 
   bool get isTurnedOff => _prefs.getBool(key) ?? false;
 
-  Future<void> setTurnedOff(bool value) => _prefs.setBool(key, value);
+  /// False if it couldn't be saved, and then [isTurnedOff] is what it was before. Never throws.
+  Future<bool> setTurnedOff(bool value) async {
+    try {
+      if (await _prefs.setBool(key, value)) return true;
+    } catch (_) {
+      // Handled below, like a write that answers false.
+    }
+    try {
+      // The plugin changes its copy before it saves, so go back to what is on disk.
+      await _prefs.reload();
+    } catch (_) {
+      // Nothing more to try: the next start reads what is on disk.
+    }
+    return false;
+  }
 }
 
 final pushOptOutStoreProvider = Provider<PushOptOutStore>((ref) {

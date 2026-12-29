@@ -100,14 +100,16 @@ class PushService {
   }
 
   /// Turns notifications off for this device, whatever the system permission: takes the token off
-  /// the account and deletes it. Either one stops the pushes, so this returns false, and nothing
-  /// changes, only if both fail.
+  /// the account and deletes it. Either one stops the pushes, so this returns false, and they stay
+  /// on, only if both fail or the choice can't be saved. Never throws.
   Future<bool> turnOff() async {
     // Set first, so the token FCM may mint after the delete isn't posted straight back.
-    await _optOut?.setTurnedOff(true);
-    final off = await _dropToken();
-    if (!off) await _optOut?.setTurnedOff(false);
-    return off;
+    if (!(await _optOut?.setTurnedOff(true) ?? true)) return false;
+    if (await _dropToken()) return true;
+    await _optOut?.setTurnedOff(false);
+    // The server may have removed the token even though its answer never arrived.
+    unawaited(syncToken());
+    return false;
   }
 
   /// Posts the token to `POST /users/me/devices`. Does nothing while no one is signed in, while
@@ -151,8 +153,8 @@ class PushService {
           data: {'token': token},
         );
         _logger.d('🔔 Push token removed from account');
+        dropped = true;
       }
-      dropped = true;
     } catch (e) {
       _logger.w('⚠️  Push token removal failed', error: e);
     }

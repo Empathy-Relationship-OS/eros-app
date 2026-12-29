@@ -19,6 +19,9 @@ class FakeMessagingClient implements MessagingClient {
   /// Makes [getToken] and [deleteToken] throw, like a phone with no connection.
   bool offline = false;
 
+  /// Makes only [deleteToken] throw.
+  bool deleteFails = false;
+
   /// Every call, in order, shared with other fakes so tests can check ordering.
   List<String> log = [];
 
@@ -31,7 +34,7 @@ class FakeMessagingClient implements MessagingClient {
 
   @override
   Future<void> deleteToken() async {
-    if (offline) throw StateError('offline');
+    if (offline || deleteFails) throw StateError('delete failed');
     log.add('deleteToken');
     token = null;
   }
@@ -46,8 +49,15 @@ class FakeMessagingClient implements MessagingClient {
     return permission;
   }
 
+  /// When set, [permissionStatus] answers what it was when asked, once this completes.
+  Completer<void>? permissionGate;
+
   @override
-  Future<PushPermission> permissionStatus() async => permission;
+  Future<PushPermission> permissionStatus() async {
+    final asked = permission;
+    if (permissionGate != null) await permissionGate!.future;
+    return asked;
+  }
 
   @override
   Future<PushMessage?> getInitialMessage() async => initialMessage;

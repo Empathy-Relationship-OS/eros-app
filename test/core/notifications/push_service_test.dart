@@ -216,5 +216,64 @@ void main() {
       expect(await service.turnOff(), isFalse);
       expect(service.isTurnedOff, isFalse);
     });
+
+    test('having no token yet does not count as taking it off', () async {
+      messaging
+        ..token = null
+        ..deleteFails = true;
+
+      expect(await service.turnOff(), isFalse);
+    });
+
+    test('when it fails, registers again in case the server had removed the token', () async {
+      messaging.deleteFails = true;
+      api.error = ServerException('timed out');
+
+      expect(await service.turnOff(), isFalse);
+      await pumpEventQueue();
+
+      expect(api.posts.map((p) => p.path), ['/users/me/devices/remove', '/users/me/devices']);
+    });
+
+    for (final throws in [false, true]) {
+      test('stays on, and touches nothing, when it cannot be saved (throws: $throws)', () async {
+        final broken = PushService(
+          messaging: messaging,
+          apiClient: () => api,
+          platform: 'IOS',
+          optOut: PushOptOutStore(_BrokenPrefs(throws: throws)),
+        );
+        addTearDown(broken.dispose);
+
+        expect(await broken.turnOff(), isFalse);
+
+        expect(broken.isTurnedOff, isFalse);
+        expect(messaging.log, isEmpty);
+      });
+    }
   });
+}
+
+/// Preferences that can't be saved. Like the plugin, it changes its own copy before it tries.
+class _BrokenPrefs implements SharedPreferences {
+  _BrokenPrefs({required this.throws});
+
+  final bool throws;
+  final Map<String, bool> _copy = {};
+
+  @override
+  bool? getBool(String key) => _copy[key];
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    _copy[key] = value;
+    if (throws) throw StateError('disk full');
+    return false;
+  }
+
+  @override
+  Future<void> reload() async => _copy.clear();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

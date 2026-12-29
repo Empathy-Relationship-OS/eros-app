@@ -177,4 +177,54 @@ void main() {
 
     expect(find.text(dialogTitle), findsOneWidget);
   });
+
+  testWidgets('closing the dialog by tapping outside it lets it open again', (tester) async {
+    messaging.permissionAfterRequest = PushPermission.denied;
+    await pump(tester);
+    await tapSwitch(tester);
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(dialogTitle), findsNothing);
+
+    await tapSwitch(tester);
+    expect(find.text(dialogTitle), findsOneWidget);
+  });
+
+  testWidgets('opening the screen again shows what was changed elsewhere, such as in chat',
+      (tester) async {
+    messaging.permission = PushPermission.granted;
+    await pump(tester);
+    await tapSwitch(tester);
+    expect(isOn(tester), isFalse);
+    final context = tester.element(find.byType(AppSettingsScreen));
+    final push = ProviderScope.containerOf(context).read(pushServiceProvider);
+    final navigator = Navigator.of(context);
+
+    navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => const Placeholder()));
+    await tester.pumpAndSettle();
+    await push.requestPermission();
+    navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => const AppSettingsScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(isOn(tester), isTrue);
+  });
+
+  testWidgets('a slow refresh does not undo turning it off meanwhile', (tester) async {
+    messaging.permission = PushPermission.granted;
+    await pump(tester);
+    final gate = messaging.permissionGate = Completer<void>();
+    await resume(tester);
+
+    await tapSwitch(tester);
+    expect(isOn(tester), isFalse);
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(isOn(tester), isFalse);
+  });
 }
