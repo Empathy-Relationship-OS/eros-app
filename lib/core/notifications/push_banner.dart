@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/notifications/messaging_client.dart';
+import 'package:eros_app/core/notifications/notification_router.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 
 /// The in-app banner for a push that arrives in the foreground, where the OS shows nothing
@@ -81,7 +82,13 @@ class _PushBannerState extends State<PushBanner> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(
                         children: [
-                          const Icon(Icons.chat_bubble_outline, color: AppColors.primaryDeep, size: 22),
+                          Icon(
+                            PushType.isChat(widget.message.type)
+                                ? Icons.chat_bubble_outline
+                                : Icons.notifications_outlined,
+                            color: AppColors.primaryDeep,
+                            size: 22,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

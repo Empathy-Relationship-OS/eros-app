@@ -9,6 +9,8 @@ import 'package:eros_app/core/notifications/notification_router.dart';
 import 'package:eros_app/core/notifications/push_banner.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/features/auth/presentation/providers/auth_state_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
 import 'package:eros_app/features/legal/presentation/providers/safety_notice_controller.dart';
 import 'package:eros_app/features/verification/presentation/providers/verification_provider.dart';
 
@@ -31,6 +33,8 @@ final notificationRouterProvider = Provider<NotificationRouter>((ref) {
 /// - refetches the user's verification status on a foreground `VERIFICATION_DECIDED` push and
 ///   whenever the app resumes, since pushes are best-effort (RFC-008 VF-F3). An open date's wall
 ///   refetches its date when that status turns verified.
+/// - refetches the dates on screen on a push about a date, in the foreground or tapped, so a tap
+///   on a date that is already open doesn't leave it showing the old step.
 /// - checks for an unread safety notice on launch, on resume and on a `SAFETY_NOTICE` push, in the
 ///   foreground or tapped, and shows it in a sheet instead of the banner (RFC-009 §5.7, CF-F5).
 class PushHost extends ConsumerStatefulWidget {
@@ -102,6 +106,7 @@ class _PushHostState extends ConsumerState<PushHost> {
   void _onTapped(PushMessage message) {
     ref.read(notificationRouterProvider).open(message);
     if (message.type == PushType.safetyNotice) _checkNotices();
+    _refreshDates(message);
   }
 
   void _start() {
@@ -141,6 +146,7 @@ class _PushHostState extends ConsumerState<PushHost> {
     _logger.d('🔔 Push in foreground: type=${message.type} dateId=${message.dateId}');
     if (ref.read(signedInUidProvider) == null) return;
     if (message.type == PushType.verificationDecided) _refreshVerification();
+    _refreshDates(message);
     // The sheet is the notice's UI; a banner over it would say the same thing twice.
     if (message.type == PushType.safetyNotice) {
       _checkNotices();
@@ -162,6 +168,16 @@ class _PushHostState extends ConsumerState<PushHost> {
     final uid = ref.read(signedInUidProvider);
     if (uid == null || !ref.exists(verificationStatusForUserProvider(uid))) return;
     unawaited(ref.read(verificationStatusNotifierProvider).refresh());
+  }
+
+  /// Refetches the date [message] is about, and the list of dates, if either is loaded. If not, the
+  /// screen that shows them fetches them when it opens.
+  void _refreshDates(PushMessage message) {
+    final dateId = message.dateId;
+    if (!mounted || dateId == null || !PushType.isDate(message.type)) return;
+    final detail = dateDetailProvider(dateId);
+    if (ref.exists(detail)) unawaited(ref.read(detail.notifier).refresh());
+    if (ref.exists(activeDatesProvider)) unawaited(ref.read(activeDatesProvider.notifier).refresh());
   }
 
   void _dismissBanner() {

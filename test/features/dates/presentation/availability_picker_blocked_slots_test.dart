@@ -4,6 +4,8 @@ import 'package:eros_app/core/navigation/app_navigator.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:eros_app/core/network/api_endpoints.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
+import 'package:eros_app/core/notifications/push_prompt_store.dart';
+import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/time/server_clock.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
@@ -12,11 +14,15 @@ import 'package:eros_app/features/dates/presentation/providers/dates_repository_
 import 'package:eros_app/features/dates/presentation/screens/availability_picker_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/date_detail_screen.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/notifications/fake_messaging.dart';
 
 const _closedReason = 'Not enough places for Dinner are open at this time';
 const _otherDateReason = 'You have a date scheduled from 19:00 to 21:00';
@@ -170,10 +176,22 @@ void _useTallScreen(WidgetTester tester) {
 }
 
 /// Pumps the picker over a home route, so leaving it is visible, on the date [_testDay].
-Future<void> _pumpPicker(WidgetTester tester, _FakeDatesRepository repository) async {
+Future<void> _pumpPicker(
+  WidgetTester tester,
+  _FakeDatesRepository repository, {
+  FakeMessagingClient? messaging,
+}) async {
   _useTallScreen(tester);
+  final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(ProviderScope(
+    key: UniqueKey(),
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      pushServiceProvider.overrideWith((ref) => PushService(
+            messaging: messaging ?? FakeMessagingClient(),
+            apiClient: () => FakeDevicesApi(),
+            platform: 'IOS',
+          )),
       authServiceProvider.overrideWithValue(_FakeAuthService()),
       datesRepositoryProvider.overrideWithValue(repository),
     ],
@@ -225,6 +243,44 @@ BoxDecoration _rowDecoration(WidgetTester tester, DateTime slot) {
 Finder _pickedCount(int count) => find.text(DatesCopy.availabilityCounter(count, 3));
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('after sending times', () {
+    final question = find.text(DatesCopy.pushPromptTimesSentBody('Sam'));
+
+    Future<FakeMessagingClient> sendTimes(WidgetTester tester) async {
+      final messaging = FakeMessagingClient();
+      final day = _testDay();
+      final repository = _FakeDatesRepository([_view()], date: _date(DateState.awaitingAvailability));
+      await _pumpPicker(tester, repository, messaging: messaging);
+      await _mark(tester, [_slot(day, 18), _slot(day, 18, 30), _slot(day, 19)]);
+      await _send(tester);
+      expect(repository.submissions, hasLength(1));
+      expect(find.byType(AvailabilityPickerScreen), findsNothing);
+      return messaging;
+    }
+
+    testWidgets('asks once to turn on notifications', (tester) async {
+      final messaging = await sendTimes(tester);
+      expect(question, findsOneWidget);
+      await tester.tap(find.text(DatesCopy.pushPromptTurnOn));
+      await tester.pumpAndSettle();
+      expect(messaging.requestPermissionCalls, 1);
+
+      await sendTimes(tester);
+      expect(question, findsNothing);
+    });
+
+    testWidgets('does not ask someone who was asked after a like', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        PushPromptStore.shownKey('user1', PushPromptReason.liked): true,
+      });
+      await sendTimes(tester);
+
+      expect(question, findsNothing);
+    });
+  });
+
   final day = _testDay();
   final closed = _slot(day, 15);
   final otherDate = _slot(day, 15, 30);

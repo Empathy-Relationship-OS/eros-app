@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
+import 'package:eros_app/core/notifications/push_prompt_store.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/theme/app_theme.dart';
@@ -17,6 +18,7 @@ import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.dart';
 import 'package:eros_app/features/dates/presentation/widgets/error_state_widget.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_verification_wall.dart';
+import 'package:eros_app/features/dates/presentation/widgets/push_permission_prompt.dart';
 import 'package:eros_app/features/dates/presentation/screens/deposit_sheet.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:intl/intl.dart';
@@ -808,7 +810,14 @@ class _AvailabilityPickerScreenState
         Navigator.of(context).pop();
       } else {
         // Still AWAITING_AVAILABILITY - waiting on partner
-        Navigator.of(context).pop();
+        final navigator = Navigator.of(context)..pop();
+        unawaited(maybeShowPushPermissionPrompt(
+          navigator.context,
+          ref,
+          uid: ref.read(authServiceProvider).currentUser?.uid ?? '',
+          partnerName: dateDetail.partnerName,
+          reason: PushPromptReason.timesSent,
+        ));
       }
     } on VerificationRequiredFailure {
       if (!mounted) return;

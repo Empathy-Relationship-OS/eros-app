@@ -358,6 +358,13 @@ class DatesCopy {
   // PUSH PERMISSION PROMPT (RFC-006 §6.4)
   // ====================
 
+  static String pushPromptLikedBody(String partnerName) =>
+      'Turn on notifications and we\'ll tell you if $partnerName likes you back.';
+
+  static String pushPromptTimesSentBody(String partnerName) =>
+      'Your times are sent. Turn on notifications and we\'ll tell you when your date with '
+      '$partnerName needs you.';
+
   static String pushPromptBody(String partnerName) =>
       'Turn on notifications so you don\'t miss $partnerName\'s messages.';
 

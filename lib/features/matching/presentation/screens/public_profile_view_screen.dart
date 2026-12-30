@@ -8,6 +8,7 @@ import 'package:eros_app/features/safety/presentation/widgets/safety_copy.dart';
 import 'package:eros_app/features/profile/domain/models/public_profile.dart';
 import 'package:eros_app/features/profile/data/repositories/profile_repository.dart';
 import 'package:eros_app/features/profile/presentation/widgets/profile_display_components.dart';
+import 'package:eros_app/features/matching/presentation/like_push_prompt.dart';
 import 'package:eros_app/features/matching/presentation/providers/match_provider.dart';
 import 'package:eros_app/features/matching/domain/models/match_models.dart';
 import 'package:eros_app/features/matching/presentation/widgets/match_card_components.dart';
@@ -93,6 +94,7 @@ class _PublicProfileViewScreenState
       _isProcessingAction = true;
     });
 
+    final name = _listedName;
     try {
       final MutualMatchInfo? mutualMatch;
 
@@ -116,6 +118,7 @@ class _PublicProfileViewScreenState
       } else if (mounted) {
         // Go back to matches screen after action
         Navigator.of(context).pop();
+        if (liked && name != null && _listedName == null) askToHearIfLikedBack(context, ref, name);
       }
     } finally {
       if (mounted) {
@@ -124,6 +127,14 @@ class _PublicProfileViewScreenState
         });
       }
     }
+  }
+
+  /// Their name while they're waiting for a like or pass; null once one is saved.
+  String? get _listedName {
+    final profiles = widget.isFromLast24Hours
+        ? ref.read(last24HoursProvider).profiles
+        : ref.read(matchBatchProvider).profiles;
+    return profiles.where((p) => p.matchId == widget.matchId).firstOrNull?.name;
   }
 
   void _showMutualMatchDialog(MutualMatchInfo mutualMatch) async {
