@@ -26,7 +26,8 @@ final notificationRouterProvider = Provider<NotificationRouter>((ref) {
 /// Wires push into the app (RFC-006 §6.4). Sits in `MaterialApp.builder`, above the navigator, for
 /// the life of the app:
 ///
-/// - syncs the token for whoever is signed in, at startup and on every sign-in;
+/// - syncs the token for whoever is signed in, at startup, on every sign-in, and on resume if it has
+///   been a while;
 /// - routes a tapped push, from killed (`getInitialMessage`) and background (`onMessageOpenedApp`);
 /// - in the foreground (`onMessage`), shows [PushBanner] over every screen, unless the push is
 ///   about the chat already on screen ([activeChatDateIdProvider]). Tapping it routes the same way.
@@ -81,6 +82,7 @@ class _PushHostState extends ConsumerState<PushHost> {
   void _onResume() {
     _refreshVerification();
     _checkNotices();
+    unawaited(ref.read(pushServiceProvider).resumed());
   }
 
   /// Safety notices don't need push: they show on launch (once the user reaches home) and on

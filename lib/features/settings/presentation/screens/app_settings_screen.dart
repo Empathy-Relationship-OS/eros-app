@@ -356,7 +356,7 @@ class _NotificationToggleTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   isEnabled
-                      ? 'Get notified about your dates and messages'
+                      ? 'Get notified about new people, your dates and messages'
                       : 'Turn on to receive notifications',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,

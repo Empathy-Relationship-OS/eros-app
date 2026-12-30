@@ -31,6 +31,9 @@ abstract final class PushType {
   /// date that's off.
   static const dateUpdate = 'date_update';
 
+  /// The user hasn't looked at today's people yet. Opens Matches.
+  static const dailyBatch = 'daily_batch';
+
   /// Staff decided the user's own selfie (RFC-008 §7, VF-B6). The payload carries nothing else:
   /// the app refetches the status rather than reading it from the push (primer rule 22).
   static const verificationDecided = 'VERIFICATION_DECIDED';
@@ -102,6 +105,9 @@ class NotificationRouter {
     if (type == PushType.verificationDecided) {
       return const NotificationTarget(verificationStatusRoute, null);
     }
+    if (type == PushType.dailyBatch) {
+      return const NotificationTarget(homeRoute, null);
+    }
     final dateId = message.dateId;
     if (dateId == null || dateId.isEmpty) return null;
     if (PushType.isChat(type)) {
@@ -131,6 +137,8 @@ class NotificationRouter {
     final navigator = _navigatorKey.currentState;
     if (target == null || navigator == null || !_isHomeInStack.value) return;
     _pending = null;
+    // It has just opened on Matches, which is loading the batch. A second home would load it twice.
+    if (target.routeName == homeRoute) return;
     // Home has just been pushed; let that navigation finish first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navigator = _navigatorKey.currentState;
@@ -139,6 +147,12 @@ class NotificationRouter {
   }
 
   void _push(NavigatorState navigator, NotificationTarget target) {
+    // A fresh home, even if it is already showing: it opens on Matches and loads today's people,
+    // where the old one may be on another tab or still showing yesterday's.
+    if (target.routeName == homeRoute) {
+      navigator.pushNamedAndRemoveUntil(homeRoute, (_) => false);
+      return;
+    }
     // Already showing it (say, the chat was open when the app went to the background).
     final top = topRoute(navigator)?.settings;
     if (top?.name == target.routeName && top?.arguments == target.dateId) return;

@@ -7,6 +7,7 @@ import 'package:eros_app/core/notifications/push_host.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/core/network/api_endpoints.dart';
+import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/repositories/dates_repository.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
@@ -101,6 +102,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.posts.single.data, {'token': 'fcm-token-1', 'platform': 'IOS'});
+    });
+
+    testWidgets('tries again on resume after a failed sync', (tester) async {
+      api.error = NetworkException('offline');
+      await pumpApp(tester);
+      api.error = null;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(api.posts, hasLength(2));
     });
 
     testWidgets('syncs on token refresh', (tester) async {

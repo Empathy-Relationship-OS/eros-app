@@ -52,6 +52,10 @@ void main() {
       expect(r.targetFor(push('VERIFICATION_DECIDED')), status);
     });
 
+    test('daily_batch opens home, without a date id', () {
+      expect(router().targetFor(push('daily_batch', dateId: null)), const NotificationTarget(homeRoute, null));
+    });
+
     test('an unknown type, no type, or no date id routes nowhere', () {
       final r = router();
       expect(r.targetFor(push('match_found')), isNull);
@@ -106,6 +110,44 @@ void main() {
       navigatorKey.currentState!.pop();
       await tester.pumpAndSettle();
       expect(find.text('/match'), findsOneWidget);
+    });
+
+    testWidgets('daily_batch opens a fresh home in place of everything on show', (tester) async {
+      await tester.pumpWidget(NotificationTestApp(navigatorKey: navigatorKey, observer: observer));
+      final r = router();
+      final before = topRoute(navigatorKey.currentState!);
+
+      r.open(push('daily_batch', dateId: null));
+      await tester.pumpAndSettle();
+      final after = topRoute(navigatorKey.currentState!);
+      expect(after, isNot(same(before)));
+
+      r.open(push('chat_message'));
+      await tester.pumpAndSettle();
+      r.open(push('daily_batch', dateId: null));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/match'), findsOneWidget);
+      expect(navigatorKey.currentState!.canPop(), isFalse);
+    });
+
+    testWidgets('daily_batch on a cold start leaves the home that opens as it is', (tester) async {
+      await tester.pumpWidget(NotificationTestApp(
+        navigatorKey: navigatorKey,
+        observer: observer,
+        initialRoute: '/',
+      ));
+      final r = router();
+
+      r.open(push('daily_batch', dateId: null));
+      await tester.pumpAndSettle();
+      navigatorKey.currentState!.pushReplacementNamed(homeRoute);
+      await tester.pump();
+      final home = topRoute(navigatorKey.currentState!);
+      await tester.pumpAndSettle();
+
+      expect(topRoute(navigatorKey.currentState!), same(home));
+      expect(r.pending, isNull);
     });
 
     testWidgets('before home is reached (cold start), waits and opens once home is pushed', (tester) async {
