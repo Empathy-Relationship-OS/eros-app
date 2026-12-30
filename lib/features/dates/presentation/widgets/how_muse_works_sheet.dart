@@ -16,7 +16,8 @@ class HowMuseWorksSheet extends StatelessWidget {
     (
       'Pick the times you\'re both free',
       'Both of you pick times you\'re free over the next three weeks. We find the earliest one '
-          'that works for you both. If nothing overlaps you each get one more go.',
+          'that works for you both. If nothing overlaps you each get one more go. '
+          '${DatesCopy.availabilityDeadlineRule}',
     ),
     (
       'You both commit with a small token deposit',

@@ -141,6 +141,17 @@ void main() {
       expect(find.text(VerificationCopy.keepYourDate(by)), findsOneWidget);
     });
 
+    testWidgets('shows the deadline to pick times', (tester) async {
+      const deadline = '2026-11-22T10:15:00Z';
+      await _pumpDetail(
+        tester,
+        wallApi(date: wallDateJson('AWAITING_AVAILABILITY')..['availabilityDeadline'] = deadline),
+      );
+
+      final by = DateFormats.formatDateTime(DateTime.parse(deadline));
+      expect(find.text(VerificationCopy.keepYourDate(by)), findsOneWidget);
+    });
+
     testWidgets('a step with no deadline shows none', (tester) async {
       await _pumpDetail(tester, wallApi(date: wallDateJson('AWAITING_AVAILABILITY')));
 
