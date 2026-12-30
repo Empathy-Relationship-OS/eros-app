@@ -27,6 +27,10 @@ abstract final class PushType {
   /// The user still has to confirm a date, or they lose their deposit.
   static const confirmReminder = 'confirm_reminder';
 
+  /// A new match, a step of a date that is waiting for the user, a booking, a new venue, or a
+  /// date that's off.
+  static const dateUpdate = 'date_update';
+
   /// Staff decided the user's own selfie (RFC-008 §7, VF-B6). The payload carries nothing else:
   /// the app refetches the status rather than reading it from the push (primer rule 22).
   static const verificationDecided = 'VERIFICATION_DECIDED';
@@ -36,6 +40,10 @@ abstract final class PushType {
   static const safetyNotice = 'SAFETY_NOTICE';
 
   static bool isChat(String? type) => type == chatOpened || type == chatMessage;
+
+  /// Pushes that open date detail, because something about the date has changed or is waiting.
+  static bool isDate(String? type) =>
+      type == dateUpdate || type == dateCancelled || type == confirmReminder;
 }
 
 /// Where a push opens.
@@ -99,7 +107,7 @@ class NotificationRouter {
     if (PushType.isChat(type)) {
       return NotificationTarget(chatRouteEnabled ? dateChatRoute : dateDetailRoute, dateId);
     }
-    if (type == PushType.dateCancelled || type == PushType.confirmReminder) {
+    if (PushType.isDate(type)) {
       return NotificationTarget(dateDetailRoute, dateId);
     }
     return null;

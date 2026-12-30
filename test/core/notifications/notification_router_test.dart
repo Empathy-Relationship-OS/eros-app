@@ -41,6 +41,10 @@ void main() {
       expect(router().targetFor(push('confirm_reminder')), const NotificationTarget('/dates/detail', '42'));
     });
 
+    test('date_update opens date detail', () {
+      expect(router().targetFor(push('date_update')), const NotificationTarget('/dates/detail', '42'));
+    });
+
     test('VERIFICATION_DECIDED opens the verification status, with or without a date id', () {
       final r = router();
       const status = NotificationTarget('/verification/status', null);

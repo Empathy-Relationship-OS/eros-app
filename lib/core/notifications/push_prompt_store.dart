@@ -2,8 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 
-/// Why the app is asking to turn on notifications. Each reason is asked about once.
+/// Why the app is asking to turn on notifications. Each reason is asked about once, except that
+/// [liked] and [timesSent] count as one: they are about the same news, so whichever comes first asks.
 enum PushPromptReason {
+  /// After liking someone: whether they like the user back.
+  liked('push_updates_prompt_shown_'),
+
+  /// After sending times for a date: whether one suits both, and the steps after it.
+  timesSent('push_updates_prompt_shown_'),
+
   /// After paying a deposit: reminders to confirm the date.
   confirmReminders('push_reminder_prompt_shown_'),
 

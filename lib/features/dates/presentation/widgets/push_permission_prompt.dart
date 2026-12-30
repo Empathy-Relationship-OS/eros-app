@@ -9,8 +9,12 @@ import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 
-/// Asks for push permission at a moment when the reason is clear: once per user after paying a
-/// deposit, and once after confirming a date (RFC-006 §6.4). Never at launch.
+/// Asks for push permission at a moment when the reason is clear: once per user after a first like
+/// (or, if that didn't ask, after sending times for a date), once after paying a deposit, and once
+/// after confirming a date (RFC-006 §6.4). Never at launch.
+///
+/// Uses [ref] only before its first wait, so it may be called from a widget that is about to go. Pass
+/// a [context] that stays, such as the navigator's.
 ///
 /// "Shown" is stored per uid as soon as the sheet opens, so it never shows twice for that user and
 /// [reason] on this device, however it is closed. If notifications are already on, it is stored
@@ -38,6 +42,8 @@ Future<void> maybeShowPushPermissionPrompt(
     ),
     builder: (_) => PushPermissionSheet(
       body: switch (reason) {
+        PushPromptReason.liked => DatesCopy.pushPromptLikedBody(partnerName),
+        PushPromptReason.timesSent => DatesCopy.pushPromptTimesSentBody(partnerName),
         PushPromptReason.confirmReminders => DatesCopy.pushPromptReminderBody(partnerName),
         PushPromptReason.messages => DatesCopy.pushPromptBody(partnerName),
       },

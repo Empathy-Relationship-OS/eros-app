@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/features/matching/domain/models/match_models.dart';
+import 'package:eros_app/features/matching/presentation/like_push_prompt.dart';
 import 'package:eros_app/features/matching/presentation/providers/match_provider.dart';
 import 'package:eros_app/features/matching/presentation/widgets/match_card_components.dart';
 import 'package:eros_app/features/matching/presentation/screens/public_profile_view_screen.dart';
@@ -132,6 +133,8 @@ class _CarouselCardV2State extends ConsumerState<_CarouselCardV2> {
 
       if (mutualMatch != null && mounted) {
         _showMutualMatchDialog(mutualMatch);
+      } else if (liked && mounted && !_isInBatch) {
+        askToHearIfLikedBack(context, ref, widget.profile.name);
       }
     } finally {
       if (mounted) {
@@ -141,6 +144,10 @@ class _CarouselCardV2State extends ConsumerState<_CarouselCardV2> {
       }
     }
   }
+
+  /// False once the like or pass is saved. If it fails, the person stays.
+  bool get _isInBatch =>
+      ref.read(matchBatchProvider).profiles.any((p) => p.matchId == widget.profile.matchId);
 
   void _showMutualMatchDialog(MutualMatchInfo mutualMatch) {
     showDialog(

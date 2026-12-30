@@ -5,12 +5,39 @@ import 'package:eros_app/core/notifications/notification_router.dart';
 import 'package:eros_app/core/notifications/push_banner.dart';
 import 'package:eros_app/core/notifications/push_host.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
+import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/core/network/api_endpoints.dart';
+import 'package:eros_app/features/dates/data/repositories/dates_repository.dart';
+import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_messaging.dart';
 import 'notification_test_app.dart';
+
+/// Counts the reads of a date and of the list of dates.
+class _FakeDatesRepository implements DatesRepository {
+  int listReads = 0;
+  final List<String> dateReads = [];
+
+  @override
+  Future<List<DateSummary>> fetchDates({DateListFilter? filter}) async {
+    listReads++;
+    return const [];
+  }
+
+  @override
+  Future<DateDetail?> getDateById(String dateId) async {
+    dateReads.add(dateId);
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 final _uid = StateProvider<String?>((ref) => 'alice');
 
@@ -20,12 +47,14 @@ void main() {
   late GlobalKey<NavigatorState> navigatorKey;
   late HomeRouteObserver observer;
   late ProviderContainer container;
+  late _FakeDatesRepository dates;
 
   setUp(() {
     messaging = FakeMessagingClient();
     api = FakeDevicesApi();
     navigatorKey = GlobalKey<NavigatorState>();
     observer = HomeRouteObserver();
+    dates = _FakeDatesRepository();
   });
 
   Future<void> pumpApp(WidgetTester tester, {String? uid = 'alice'}) async {
@@ -33,6 +62,7 @@ void main() {
       _uid.overrideWith((ref) => uid),
       signedInUidProvider.overrideWith((ref) => ref.watch(_uid)),
       messagingClientProvider.overrideWithValue(messaging),
+      datesRepositoryProvider.overrideWithValue(dates),
       pushServiceProvider.overrideWith((ref) {
         final service = PushService(messaging: messaging, apiClient: () => api, platform: 'IOS');
         ref.onDispose(service.dispose);
@@ -178,6 +208,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(PushBanner), findsNothing);
+    });
+  });
+
+  group('a push about a date', () {
+    Future<void> openDate(WidgetTester tester) async {
+      await pumpApp(tester);
+      container.listen(dateDetailProvider('42'), (_, _) {});
+      container.listen(activeDatesProvider, (_, _) {});
+      await tester.pumpAndSettle();
+      dates.dateReads.clear();
+      dates.listReads = 0;
+    }
+
+    testWidgets('refetches that date and the list, in the foreground', (tester) async {
+      await openDate(tester);
+
+      messaging.foreground.add(push('date_update'));
+      await tester.pumpAndSettle();
+
+      expect(dates.dateReads, ['42']);
+      expect(dates.listReads, 1);
+      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+    });
+
+    testWidgets('refetches when tapped, as the date may already be open', (tester) async {
+      await openDate(tester);
+
+      messaging.opened.add(push('date_update'));
+      await tester.pumpAndSettle();
+
+      expect(dates.dateReads, ['42']);
+      expect(find.text('/dates/detail 42'), findsOneWidget);
+    });
+
+    testWidgets('fetches nothing that is not on screen, and a message refetches nothing', (tester) async {
+      await openDate(tester);
+
+      messaging.foreground.add(push('date_update', dateId: '43'));
+      await tester.pumpAndSettle();
+      expect(dates.dateReads, isEmpty);
+
+      messaging.foreground.add(push('chat_message'));
+      await tester.pumpAndSettle();
+      expect(dates.dateReads, isEmpty);
+      expect(dates.listReads, 1);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
     });
   });
 
