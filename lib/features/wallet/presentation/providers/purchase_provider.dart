@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -49,6 +51,9 @@ class PurchaseState {
   /// Whether this phone can pay with Apple Pay or Google Pay
   final bool platformPayAvailable;
 
+  /// Whether a completed purchase's tokens were seen in the balance. If not, they're on their way.
+  final bool tokensArrived;
+
   const PurchaseState({
     this.step = PurchaseFlowStep.selectPackage,
     this.selectedPackage,
@@ -58,6 +63,7 @@ class PurchaseState {
     this.purchaseResponse,
     this.idempotencyKey,
     this.platformPayAvailable = false,
+    this.tokensArrived = false,
   });
 
   bool get hasError => errorMessage != null;
@@ -72,6 +78,7 @@ class PurchaseState {
     PurchaseResponse? purchaseResponse,
     String? idempotencyKey,
     bool? platformPayAvailable,
+    bool? tokensArrived,
     bool clearError = false,
     bool clearPackage = false,
   }) {
@@ -84,6 +91,7 @@ class PurchaseState {
       purchaseResponse: purchaseResponse ?? this.purchaseResponse,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
       platformPayAvailable: platformPayAvailable ?? this.platformPayAvailable,
+      tokensArrived: tokensArrived ?? this.tokensArrived,
     );
   }
 }
@@ -100,16 +108,19 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
   final Ref _ref;
   final Logger _logger = Logger();
 
-  /// How often, and how many times, a paid purchase is checked for in the balance
+  /// How often a paid purchase is checked for in the balance while the user waits. Five times slower
+  /// after that.
   @visibleForTesting
   static Duration creditCheckInterval = const Duration(seconds: 1);
-  @visibleForTesting
-  static const creditChecks = 6;
 
   /// The longest the user waits for that after paying. One check alone can take 30 seconds on a bad
   /// connection.
   @visibleForTesting
   static Duration creditWait = const Duration(seconds: 8);
+
+  /// How long the checks go on for in the background
+  @visibleForTesting
+  static Duration creditCheckFor = const Duration(minutes: 1);
 
   PurchaseNotifier(
     this._walletRepository,
@@ -231,12 +242,13 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
         // Clear idempotency key only on success
         await _idempotencyManager.clearCurrentPurchaseKey(state.selectedPackage!);
 
-        // On a slow connection, say it worked and let the wallet catch up in the background
-        await _refreshWalletUntilCredited(purchasedBefore)
-            .timeout(creditWait, onTimeout: () {});
+        // If the tokens are late, say so and let the wallet catch up in the background
+        final tokensArrived = await _refreshWalletUntilCredited(purchasedBefore)
+            .timeout(creditWait, onTimeout: () => false);
 
         state = state.copyWith(
           isProcessing: false,
+          tokensArrived: tokensArrived,
           step: PurchaseFlowStep.completed,
         );
       } else if (paymentStatus == PaymentIntentsStatus.Processing) {
@@ -298,16 +310,27 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
 
   /// Refreshes the balance until the new tokens are in it, then the history, so the wallet doesn't
   /// look unchanged right after paying. The backend adds them when Stripe tells it about the payment,
-  /// a moment after Stripe tells us. Gives up after [creditChecks]: the payment went through either
-  /// way.
-  Future<void> _refreshWalletUntilCredited(double? purchasedBefore) async {
-    for (var check = 1; check <= creditChecks; check++) {
-      if (check > 1) await Future<void>.delayed(creditCheckInterval);
+  /// a moment after Stripe tells us.
+  ///
+  /// Returns whether they arrived. Gives up after [creditCheckFor]: they still come, but the wallet
+  /// only shows them the next time it's refreshed.
+  Future<bool> _refreshWalletUntilCredited(double? purchasedBefore) async {
+    final elapsed = Stopwatch()..start();
+    while (true) {
       await _ref.read(walletBalanceProvider.notifier).refresh();
       final purchased = _ref.read(walletBalanceProvider).balance?.lifetimePurchased;
-      if (purchasedBefore == null || (purchased != null && purchased > purchasedBefore)) break;
+      // Without a balance from before paying there is nothing to compare with
+      final credited =
+          purchasedBefore != null && purchased != null && purchased > purchasedBefore;
+      if (credited || purchasedBefore == null || elapsed.elapsed >= creditCheckFor) {
+        // Not waited for: the tokens are what the user is waiting to hear about
+        unawaited(_ref.read(transactionHistoryProvider.notifier).refresh());
+        return credited;
+      }
+      await Future<void>.delayed(
+        elapsed.elapsed < creditWait ? creditCheckInterval : creditCheckInterval * 5,
+      );
     }
-    await _ref.read(transactionHistoryProvider.notifier).refresh();
   }
 
   /// The payment method approved in the Apple Pay or Google Pay sheet, or null if the user closed it.
