@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eros_app/features/wallet/data/repositories/wallet_repository.dart';
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
@@ -152,6 +154,29 @@ void main() {
       expect(notifier.state.step, PurchaseFlowStep.completed);
     });
 
+    test('a stalled connection after paying does not hold up saying it worked', () async {
+      PurchaseNotifier.creditCheckInterval = Duration.zero;
+      PurchaseNotifier.creditWait = const Duration(milliseconds: 20);
+      addTearDown(() => PurchaseNotifier.creditWait = const Duration(seconds: 8));
+      final notifier = await atPayment();
+      await container.read(walletBalanceProvider.notifier).fetchBalance();
+      final connection = wallet.stalled = Completer<void>();
+      wallet.creditedAfterChecks = 2;
+
+      await notifier.executePurchase(usePlatformPay: true);
+
+      expect(notifier.state.step, PurchaseFlowStep.completed);
+      expect(notifier.state.isProcessing, isFalse);
+      expect(container.read(walletBalanceProvider).balance!.balance, 100);
+
+      // The user leaves the payment screen, then the connection comes back
+      container.invalidate(purchaseProvider);
+      connection.complete();
+      await pumpEventQueue();
+
+      expect(container.read(walletBalanceProvider).balance!.balance, 103);
+    });
+
     test('a card is still paid from the card field', () async {
       final notifier = await atPayment();
 
@@ -208,11 +233,15 @@ class _RecordingWalletRepository extends _UnusedWalletRepository {
   /// How many balance checks after paying it takes for the 3 tokens to show up
   int creditedAfterChecks = 1;
   int balanceChecks = 0;
+
+  /// While set and not completed, balance checks get no answer
+  Completer<void>? stalled;
   int _checksSincePaying = 0;
 
   @override
   Future<WalletBalance> getBalance() async {
     balanceChecks++;
+    await stalled?.future;
     final credited = paymentMethodIds.isNotEmpty && ++_checksSincePaying >= creditedAfterChecks;
     return WalletBalance(
       balance: credited ? 103 : 100,

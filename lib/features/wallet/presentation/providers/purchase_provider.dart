@@ -106,6 +106,11 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
   @visibleForTesting
   static const creditChecks = 6;
 
+  /// The longest the user waits for that after paying. One check alone can take 30 seconds on a bad
+  /// connection.
+  @visibleForTesting
+  static Duration creditWait = const Duration(seconds: 8);
+
   PurchaseNotifier(
     this._walletRepository,
     this._stripeService,
@@ -178,7 +183,7 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
       return;
     }
 
-    final purchasedBefore = _lifetimePurchased;
+    final purchasedBefore = _ref.read(walletBalanceProvider).balance?.lifetimePurchased;
     state = state.copyWith(
       isProcessing: true,
       step: PurchaseFlowStep.processing,
@@ -226,10 +231,9 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
         // Clear idempotency key only on success
         await _idempotencyManager.clearCurrentPurchaseKey(state.selectedPackage!);
 
-        await _refreshUntilCredited(purchasedBefore);
-
-        // Refresh transaction history
-        await _ref.read(transactionHistoryProvider.notifier).refresh();
+        // On a slow connection, say it worked and let the wallet catch up in the background
+        await _refreshWalletUntilCredited(purchasedBefore)
+            .timeout(creditWait, onTimeout: () {});
 
         state = state.copyWith(
           isProcessing: false,
@@ -292,21 +296,18 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
     }
   }
 
-  double? get _lifetimePurchased =>
-      _ref.read(walletBalanceProvider).balance?.lifetimePurchased;
-
-  /// Refreshes the balance until the new tokens are in it, so the wallet doesn't look unchanged right
-  /// after paying. The backend adds them when Stripe tells it about the payment, a moment after
-  /// Stripe tells us. Gives up after [creditChecks]: the payment went through either way.
-  Future<void> _refreshUntilCredited(double? purchasedBefore) async {
-    for (var check = 1;; check++) {
+  /// Refreshes the balance until the new tokens are in it, then the history, so the wallet doesn't
+  /// look unchanged right after paying. The backend adds them when Stripe tells it about the payment,
+  /// a moment after Stripe tells us. Gives up after [creditChecks]: the payment went through either
+  /// way.
+  Future<void> _refreshWalletUntilCredited(double? purchasedBefore) async {
+    for (var check = 1; check <= creditChecks; check++) {
+      if (check > 1) await Future<void>.delayed(creditCheckInterval);
       await _ref.read(walletBalanceProvider.notifier).refresh();
-      final purchased = _lifetimePurchased;
-      final credited =
-          purchasedBefore == null || (purchased != null && purchased > purchasedBefore);
-      if (credited || check == creditChecks) return;
-      await Future<void>.delayed(creditCheckInterval);
+      final purchased = _ref.read(walletBalanceProvider).balance?.lifetimePurchased;
+      if (purchasedBefore == null || (purchased != null && purchased > purchasedBefore)) break;
     }
+    await _ref.read(transactionHistoryProvider.notifier).refresh();
   }
 
   /// The payment method approved in the Apple Pay or Google Pay sheet, or null if the user closed it.
