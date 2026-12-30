@@ -25,6 +25,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Widget build(BuildContext context) {
     final purchaseState = ref.watch(purchaseProvider);
     final currency = ref.watch(walletCurrencyProvider);
+    // The Apple Pay and Google Pay sheets show the price themselves, so the currency must be known
+    final offerPlatformPay = purchaseState.platformPayAvailable && currency != null;
 
     // Listen for purchase completion or failure
     ref.listen<PurchaseState>(purchaseProvider, (previous, current) {
@@ -110,6 +112,47 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     Text('Payment method', style: textTheme.headlineSmall),
                     const SizedBox(height: 12),
 
+                    if (offerPlatformPay) ...[
+                      IgnorePointer(
+                        ignoring: purchaseState.isProcessing,
+                        child: Semantics(
+                          button: true,
+                          enabled: !purchaseState.isProcessing,
+                          label: defaultTargetPlatform == TargetPlatform.iOS
+                              ? 'Pay with Apple Pay'
+                              : 'Pay with Google Pay',
+                          onTap: purchaseState.isProcessing
+                              ? null
+                              : () => _handlePayment(usePlatformPay: true),
+                          excludeSemantics: true,
+                          // Apple's or Google's own button, as their rules require
+                          // Sized here because the Google one ignores its own `constraints`
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: PlatformPayButton(
+                              type: PlatformButtonType.pay,
+                              appearance: PlatformButtonStyle.black,
+                              borderRadius: AppRadius.input.toInt(),
+                              onPressed: () => _handlePayment(usePlatformPay: true),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text('or pay by card', style: textTheme.bodySmall),
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     // Stripe Card Field
                     Container(
                       decoration: BoxDecoration(
@@ -124,7 +167,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           });
                         },
                         enablePostalCode: false,
-                        autofocus: true,
+                        // The keyboard would hide the choice between the two
+                        autofocus: !offerPlatformPay,
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 16,
@@ -212,8 +256,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
   }
 
-  Future<void> _handlePayment() async {
-    await ref.read(purchaseProvider.notifier).executePurchase();
+  Future<void> _handlePayment({bool usePlatformPay = false}) async {
+    await ref.read(purchaseProvider.notifier).executePurchase(usePlatformPay: usePlatformPay);
   }
 
   void _showSuccessDialog() {

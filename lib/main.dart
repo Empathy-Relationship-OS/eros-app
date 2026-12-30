@@ -78,7 +78,6 @@ void main() async {
   // Initialize Stripe
   Stripe.publishableKey = StripeConfig.publishableKey;
   // Set Apple Pay merchant identifier (iOS only)
-  // Google Pay merchant ID is configured separately via GooglePayConfiguration
   if (Platform.isIOS) {
     Stripe.merchantIdentifier = StripeConfig.applePayMerchantId;
   }
