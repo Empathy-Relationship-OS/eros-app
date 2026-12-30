@@ -261,8 +261,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   void _showSuccessDialog() {
-    final purchaseResponse = ref.read(purchaseProvider).purchaseResponse;
-    final tokensAdded = purchaseResponse?.tokenAmount.toInt() ?? 0;
+    final purchase = ref.read(purchaseProvider);
+    final tokensAdded = purchase.purchaseResponse?.tokenAmount.toInt() ?? 0;
+    final tokens = tokensAdded == 1 ? 'token' : 'tokens';
 
     showDialog(
       context: context,
@@ -276,7 +277,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ],
         ),
         content: Text(
-          'Successfully added $tokensAdded ${tokensAdded == 1 ? 'token' : 'tokens'} to your wallet!',
+          purchase.tokensArrived
+              ? 'Successfully added $tokensAdded $tokens to your wallet!'
+              : 'Payment received. Your $tokens will be in your wallet shortly. '
+                  "You don't need to pay again.",
         ),
         actions: [
           TextButton(

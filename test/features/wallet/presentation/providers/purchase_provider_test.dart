@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eros_app/features/wallet/data/repositories/wallet_repository.dart';
 import 'package:eros_app/features/wallet/domain/models/wallet_models.dart';
 import 'package:eros_app/features/wallet/presentation/providers/purchase_provider.dart';
@@ -128,28 +130,78 @@ void main() {
       expect(notifier.state.errorMessage, isNotNull);
     });
 
-    test('waits for the new tokens to reach the balance before saying it worked', () async {
-      PurchaseNotifier.creditCheckInterval = Duration.zero;
-      final notifier = await atPayment();
-      await container.read(walletBalanceProvider.notifier).fetchBalance();
-      wallet.creditedAfterChecks = 3;
+    group('after paying', () {
+      setUp(() {
+        PurchaseNotifier.creditCheckInterval = Duration.zero;
+        addTearDown(() {
+          PurchaseNotifier.creditCheckInterval = const Duration(seconds: 1);
+          PurchaseNotifier.creditWait = const Duration(seconds: 8);
+          PurchaseNotifier.creditCheckFor = const Duration(minutes: 1);
+        });
+      });
 
-      await notifier.executePurchase(usePlatformPay: true);
+      Future<PurchaseNotifier> atPaymentWithBalance() async {
+        final notifier = await atPayment();
+        await container.read(walletBalanceProvider.notifier).fetchBalance();
+        return notifier;
+      }
 
-      expect(container.read(walletBalanceProvider).balance!.balance, 103);
-      expect(notifier.state.step, PurchaseFlowStep.completed);
-    });
+      double balance() => container.read(walletBalanceProvider).balance!.balance;
 
-    test('a late credit does not turn a paid purchase into a failure', () async {
-      PurchaseNotifier.creditCheckInterval = Duration.zero;
-      final notifier = await atPayment();
-      await container.read(walletBalanceProvider.notifier).fetchBalance();
-      wallet.creditedAfterChecks = 1000;
+      test('waits for the new tokens before saying they were added', () async {
+        final notifier = await atPaymentWithBalance();
+        wallet.creditedAfterChecks = 3;
 
-      await notifier.executePurchase(usePlatformPay: true);
+        await notifier.executePurchase(usePlatformPay: true);
 
-      expect(wallet.balanceChecks, 1 + PurchaseNotifier.creditChecks);
-      expect(notifier.state.step, PurchaseFlowStep.completed);
+        expect(balance(), 103);
+        expect(notifier.state.step, PurchaseFlowStep.completed);
+        expect(notifier.state.tokensArrived, isTrue);
+      });
+
+      test('tokens that never show up end the checks, and the purchase still worked', () async {
+        PurchaseNotifier.creditCheckFor = const Duration(milliseconds: 20);
+        final notifier = await atPaymentWithBalance();
+        wallet.creditedAfterChecks = 1000000;
+
+        await notifier.executePurchase(usePlatformPay: true);
+        final checks = wallet.balanceChecks;
+        await pumpEventQueue();
+
+        expect(wallet.balanceChecks, checks);
+        expect(notifier.state.step, PurchaseFlowStep.completed);
+        expect(notifier.state.tokensArrived, isFalse);
+      });
+
+      test('with no balance from before paying, it does not claim they were added', () async {
+        final notifier = await atPayment();
+
+        await notifier.executePurchase(usePlatformPay: true);
+
+        expect(notifier.state.step, PurchaseFlowStep.completed);
+        expect(notifier.state.tokensArrived, isFalse);
+      });
+
+      test('a stalled connection does not hold it up, and the wallet catches up later', () async {
+        PurchaseNotifier.creditWait = const Duration(milliseconds: 20);
+        final notifier = await atPaymentWithBalance();
+        final connection = wallet.stalled = Completer<void>();
+        wallet.creditedAfterChecks = 2;
+
+        await notifier.executePurchase(usePlatformPay: true);
+
+        expect(notifier.state.step, PurchaseFlowStep.completed);
+        expect(notifier.state.isProcessing, isFalse);
+        expect(notifier.state.tokensArrived, isFalse);
+        expect(balance(), 100);
+
+        // The user leaves the payment screen, then the connection comes back
+        container.invalidate(purchaseProvider);
+        connection.complete();
+        await pumpEventQueue();
+
+        expect(balance(), 103);
+      });
     });
 
     test('a card is still paid from the card field', () async {
@@ -208,11 +260,15 @@ class _RecordingWalletRepository extends _UnusedWalletRepository {
   /// How many balance checks after paying it takes for the 3 tokens to show up
   int creditedAfterChecks = 1;
   int balanceChecks = 0;
+
+  /// While set and not completed, balance checks get no answer
+  Completer<void>? stalled;
   int _checksSincePaying = 0;
 
   @override
   Future<WalletBalance> getBalance() async {
     balanceChecks++;
+    await stalled?.future;
     final credited = paymentMethodIds.isNotEmpty && ++_checksSincePaying >= creditedAfterChecks;
     return WalletBalance(
       balance: credited ? 103 : 100,
