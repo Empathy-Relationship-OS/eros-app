@@ -306,37 +306,44 @@ class _PublicProfileViewScreenState
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: Container(
-                    // The fade happens above the buttons, so they sit on the page colour and
-                    // the profile doesn't show through between them
-                    padding: const EdgeInsets.fromLTRB(16, 32, 16, 12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0, 0.3, 1],
-                        colors: [
-                          AppColors.background.withValues(alpha: 0.0),
-                          AppColors.background,
-                          AppColors.background,
-                        ],
+                  // The fade happens above the buttons, so they (and any message over them) sit on
+                  // the page colour and the profile doesn't show through.
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        height: 32,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              AppColors.background.withValues(alpha: 0.0),
+                              AppColors.background,
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: widget.isFromLast24Hours
-                          ? SingleActionButton(
-                              isProcessing: _isProcessingAction,
-                              errorMessage: _actionError,
-                              onPressed: () => _handleAction(true),
-                            )
-                          : MatchActionButtons(
-                              isProcessing: _isProcessingAction,
-                              errorMessage: _actionError,
-                              onPass: () => _handleAction(false),
-                              onLike: () => _handleAction(true),
-                            ),
-                    ),
+                      Container(
+                        color: AppColors.background,
+                        padding: EdgeInsets.fromLTRB(16, _actionError == null ? 0 : 8, 16, 12),
+                        child: SafeArea(
+                          top: false,
+                          child: widget.isFromLast24Hours
+                              ? SingleActionButton(
+                                  isProcessing: _isProcessingAction,
+                                  errorMessage: _actionError,
+                                  onPressed: () => _handleAction(true),
+                                )
+                              : MatchActionButtons(
+                                  isProcessing: _isProcessingAction,
+                                  errorMessage: _actionError,
+                                  onPass: () => _handleAction(false),
+                                  onLike: () => _handleAction(true),
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
