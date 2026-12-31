@@ -309,6 +309,9 @@ class DateDetail {
   final int availabilityRound;
   final DateTime? scheduledStart;
   final DateTime? scheduledEnd;
+
+  /// When the date expires if either of you still hasn't sent times. Kept once a time is agreed.
+  final DateTime? availabilityDeadline;
   final DateTime? depositDeadline;
   final DateTime? rankingDeadline;
   final int? venueId;
@@ -337,6 +340,9 @@ class DateDetail {
   /// link is hidden. Never says whether the partner reported (D-10).
   final bool youReported;
 
+  /// The viewer has sent times for the current round. Never says whether the partner has.
+  final bool youSubmittedTimes;
+
   const DateDetail({
     required this.dateId,
     required this.matchId,
@@ -354,6 +360,7 @@ class DateDetail {
     required this.availabilityRound,
     this.scheduledStart,
     this.scheduledEnd,
+    this.availabilityDeadline,
     this.depositDeadline,
     this.rankingDeadline,
     this.venueId,
@@ -372,6 +379,7 @@ class DateDetail {
     this.yourRefundUnderReview = false,
     this.verificationRequired = false,
     this.youReported = false,
+    this.youSubmittedTimes = false,
   });
 
   factory DateDetail.fromJson(Map<String, dynamic> json) => DateDetail(
@@ -391,6 +399,8 @@ class DateDetail {
         availabilityRound: json['availabilityRound'] as int,
         scheduledStart: _instant(json['scheduledStart']),
         scheduledEnd: _instant(json['scheduledEnd']),
+        // Absent on a backend from before the deadline: no countdown.
+        availabilityDeadline: _instant(json['availabilityDeadline']),
         depositDeadline: _instant(json['depositDeadline']),
         rankingDeadline: _instant(json['rankingDeadline']),
         venueId: json['venueId'] as int?,
@@ -420,6 +430,8 @@ class DateDetail {
         // Absent on a backend from before `youReported`: links show, and a second report gets
         // the existing "already reported" 409 message.
         youReported: json['youReported'] as bool? ?? false,
+        // Absent on an older backend: the button asks for times, as it always did.
+        youSubmittedTimes: json['youSubmittedTimes'] as bool? ?? false,
       );
 
   // Helpers every screen needs

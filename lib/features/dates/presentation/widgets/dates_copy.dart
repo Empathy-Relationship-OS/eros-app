@@ -105,7 +105,7 @@ class DatesCopy {
   static String statusPillExplanation(DateState state, {bool pastPresenceDeadline = false}) {
     switch (state) {
       case DateState.awaitingAvailability:
-        return 'Both of you pick times you\'re free over the next three weeks. We find the earliest one that works for you both. If nothing overlaps you each get one more go.';
+        return 'Both of you pick times you\'re free over the next three weeks. We find the earliest one that works for you both. If nothing overlaps you each get one more go. $availabilityDeadlineRule';
 
       case DateState.awaitingDeposit:
         return 'A small token deposit from each of you keeps the date real. If either of you cancels after both have paid, the person cancelling loses their deposit and the other gets theirs back. Miss the deadline and everything is refunded.';
@@ -196,6 +196,17 @@ class DatesCopy {
   // ====================
   // AVAILABILITY PICKER (UI-5)
   // ====================
+
+  /// The server's rule (`AVAILABILITY_WINDOW_HOURS`): change both together.
+  static const String availabilityDeadlineRule =
+      'You have four days from when you match. If either of you doesn\'t pick in time, the date '
+      'ends and nobody has paid anything.';
+
+  static const String availabilityDeadlineCaption =
+      'If either of you hasn\'t picked by then, the date ends.';
+
+  static String availabilitySent(String partnerName) =>
+      'Your times are sent. Waiting for $partnerName.';
 
   static const String availabilityTitle = 'When are you free?';
 

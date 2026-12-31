@@ -401,7 +401,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
       state: dateDetail.state,
       partnerName: dateDetail.partnerName,
       tokenCost: TokenAmount.formatTokenAmount(dateDetail.tokenCost),
-      youSubmitted: _hasUserSubmitted(dateDetail, currentUid),
+      youSubmitted: dateDetail.youSubmittedTimes,
       youPaid: _hasUserPaid(dateDetail, currentUid),
       youRanked: dateDetail.myRankings.isNotEmpty,
       youConfirmed: _hasUserConfirmed(dateDetail, currentUid),
@@ -424,9 +424,13 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   /// Room the wall needs above the bottom of the scroll view, so nothing hides behind it.
   static const double _wallPanelHeight = 200;
 
-  /// Room the bottom panel needs, for the same reason. Confirming says what happens if you don't.
-  static double _panelHeight(DateState state) =>
-      state == DateState.awaitingPresenceConfirmation ? 260 : 120;
+  /// Room the bottom panel needs, for the same reason. Picking times and confirming say what
+  /// happens if you don't.
+  static double _panelHeight(DateState state) => switch (state) {
+        DateState.awaitingPresenceConfirmation => 260,
+        DateState.awaitingAvailability => 200,
+        _ => 120,
+      };
 
   Widget _buildCTAPanel(
     BuildContext context,
@@ -524,20 +528,41 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   }
 
   Widget _buildAvailabilityCTA(BuildContext context, DateDetail dateDetail) {
+    final submitted = dateDetail.youSubmittedTimes;
+    final hints = [
+      if (submitted)
+        DatesCopy.availabilitySent(dateDetail.partnerName)
+      else ...[
+        if (dateDetail.availabilityRound == 2) 'No overlap last time. Round 2 of 2.',
+        if (dateDetail.availabilityDeadline != null) DatesCopy.availabilityDeadlineCaption,
+      ],
+    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (dateDetail.availabilityRound == 2) ...[
+        if (dateDetail.availabilityDeadline != null) ...[
+          Center(
+            child: DeadlineCountdown(
+              deadline: dateDetail.availabilityDeadline!,
+              onExpired: () {
+                ref.read(dateDetailProvider(widget.dateId).notifier).refresh();
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        for (final hint in hints) ...[
           Text(
-            'No overlap last time. Round 2 of 2.',
+            hint,
             style: _hintStyle(context),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
         ],
         AppButton(
-          label: 'Pick your times',
+          label: submitted ? 'Change your times' : 'Pick your times',
+          kind: submitted ? AppButtonKind.secondary : AppButtonKind.primary,
           onPressed: () => _navigateToAvailabilityPicker(context, dateDetail),
         ),
       ],
@@ -730,6 +755,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
 
   /// The current step's deadline, for the wall.
   DateTime? _stepDeadline(DateDetail dateDetail) => switch (dateDetail.state) {
+        DateState.awaitingAvailability => dateDetail.availabilityDeadline,
         DateState.awaitingDeposit => dateDetail.depositDeadline,
         DateState.awaitingVenueRanking => dateDetail.rankingDeadline,
         _ => null,
@@ -752,13 +778,6 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   }
 
   // Helper methods to check participant status
-
-  bool _hasUserSubmitted(DateDetail dateDetail, String currentUid) {
-    // Check if user submitted availability
-    // This would need to be checked via availability view
-    // For now, return false (will be implemented in UI-5)
-    return false;
-  }
 
   bool _hasUserPaid(DateDetail dateDetail, String currentUid) {
     final participants = dateDetail.participants;
