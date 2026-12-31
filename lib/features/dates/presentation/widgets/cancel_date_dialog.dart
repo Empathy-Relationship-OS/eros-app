@@ -24,6 +24,9 @@ import 'package:eros_app/features/wallet/presentation/providers/wallet_provider.
 /// Per CH-F5: "Something came up" is the plain cancel above. "I don't feel safe" swaps the
 /// note for the report form and files a safety claim with origin `CANCEL` (RFC-006 §4.7).
 /// A viewer who has already reported the date gets the plain cancel only.
+///
+/// Closes with true when the date is over: cancelled here, or refused because it had already
+/// ended. A screen that can't outlive the date (the deposit sheet) uses it to close too.
 class CancelDateDialog extends ConsumerStatefulWidget {
   final String dateId;
   final DateDetail dateDetail;
@@ -117,13 +120,13 @@ class _CancelDateDialogState extends ConsumerState<CancelDateDialog> {
 
     if (filed && report.result != null) {
       final navigator = Navigator.of(context);
-      navigator.pop();
+      navigator.pop(report.result!.dateEnded);
       await showReportResult(navigator, ref, dateDetail: widget.dateDetail, result: report.result!);
     } else if (report.conflict) {
       // The date has already ended: close, refetch, and say where reporting still works.
       final messenger = ScaffoldMessenger.of(context);
       ref.read(dateDetailProvider(dateId).notifier).refresh();
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
       messenger.showSnackBar(
         SnackBar(
           content: Text(report.errorMessage ?? SafetyCopy.alreadyEndedOnCancel),
@@ -161,7 +164,8 @@ class _CancelDateDialogState extends ConsumerState<CancelDateDialog> {
     final cancelState = ref.read(cancelProvider(widget.dateId));
 
     // Close dialog after cancellation completes
-    Navigator.of(context).pop();
+    final dateEnded = cancelState.result != null || cancelState.errorMessage == 'conflict';
+    Navigator.of(context).pop(dateEnded);
 
     if (cancelState.errorMessage == 'conflict') {
       // Date moved on - refetch and show toast

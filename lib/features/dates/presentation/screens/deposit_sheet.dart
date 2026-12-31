@@ -8,7 +8,6 @@ import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
-import 'package:eros_app/features/dates/presentation/providers/cancel_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_verification_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/deposit_provider.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_verification_wall.dart';
@@ -316,7 +315,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
   Future<void> _showCancelDialog(BuildContext context) async {
     final currentUid = ref.read(authServiceProvider).currentUser?.uid ?? '';
 
-    await showDialog<void>(
+    final dateEnded = await showDialog<bool>(
       context: context,
       builder: (context) => CancelDateDialog(
         dateId: widget.dateDetail.dateId.toString(),
@@ -326,9 +325,15 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
       ),
     );
 
-    // Cancelled: there is nothing left to pay, so the sheet goes too.
-    if (!context.mounted) return;
-    if (ref.read(cancelProvider(_dateId)).result != null) Navigator.of(context).pop();
+    // The date is over: there is nothing left to pay, so the sheet goes too.
+    if (dateEnded != true || !context.mounted) return;
+    final sheet = ModalRoute.of(context);
+    if (sheet == null || sheet.isCurrent) {
+      Navigator.of(context).pop();
+    } else {
+      // A safety cancel has already put the report result on top. That one stays.
+      Navigator.of(context).removeRoute(sheet);
+    }
   }
 
   Future<void> _handleCommit() async {
@@ -397,8 +402,9 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         _isSubmitting = false;
         _needsTopUp = true;
       });
-      // The balance on the sheet was out of date.
-      unawaited(ref.read(walletBalanceProvider.notifier).fetchBalance());
+      // The balance on the sheet was out of date. So may be one already being read, which
+      // fetchBalance would settle for.
+      unawaited(ref.read(walletBalanceProvider.notifier).refresh());
     } on DateOverlapFailure {
       if (!mounted) return;
       setState(() {
