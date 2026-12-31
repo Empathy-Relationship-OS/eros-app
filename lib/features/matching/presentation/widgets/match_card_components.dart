@@ -221,9 +221,45 @@ class MatchBadge extends StatelessWidget {
   }
 }
 
+/// Why the last like or pass wasn't saved, above the buttons to try again with.
+class _ActionError extends StatelessWidget {
+  final String message;
+
+  const _ActionError(this.message);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      // Read out when it appears, as nothing else on the screen changes.
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ExcludeSemantics(
+              child: Icon(Icons.error_outline, size: 20, color: AppColors.error),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.error),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Action buttons for like/pass
 class MatchActionButtons extends StatelessWidget {
   final bool isProcessing;
+
+  /// Why the last try wasn't saved, or null.
+  final String? errorMessage;
   final VoidCallback onPass;
   final VoidCallback onLike;
 
@@ -232,11 +268,12 @@ class MatchActionButtons extends StatelessWidget {
     required this.isProcessing,
     required this.onPass,
     required this.onLike,
+    this.errorMessage,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final buttons = Row(
       children: [
         Expanded(
           child: AppButton(
@@ -254,6 +291,13 @@ class MatchActionButtons extends StatelessWidget {
             onPressed: onLike,
           ),
         ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (errorMessage != null) _ActionError(errorMessage!),
+        buttons,
       ],
     );
   }
@@ -296,18 +340,28 @@ class SingleActionButton extends StatelessWidget {
   final bool isProcessing;
   final VoidCallback onPressed;
 
+  /// Why the last try wasn't saved, or null.
+  final String? errorMessage;
+
   const SingleActionButton({
     super.key,
     required this.isProcessing,
     required this.onPressed,
+    this.errorMessage,
   });
 
   @override
   Widget build(BuildContext context) {
-    return AppButton(
-      label: 'Go for a date',
-      loading: isProcessing,
-      onPressed: onPressed,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (errorMessage != null) _ActionError(errorMessage!),
+        AppButton(
+          label: 'Go for a date',
+          loading: isProcessing,
+          onPressed: onPressed,
+        ),
+      ],
     );
   }
 }

@@ -11,6 +11,7 @@ import 'package:eros_app/features/profile/presentation/widgets/profile_display_c
 import 'package:eros_app/features/matching/presentation/like_push_prompt.dart';
 import 'package:eros_app/features/matching/presentation/providers/match_provider.dart';
 import 'package:eros_app/features/matching/domain/models/match_models.dart';
+import 'package:eros_app/features/matching/presentation/widgets/match_action_copy.dart';
 import 'package:eros_app/features/matching/presentation/widgets/match_card_components.dart';
 
 /// Screen to view a match's public profile with floating action buttons
@@ -61,6 +62,7 @@ class _PublicProfileViewScreenState
     extends ConsumerState<PublicProfileViewScreen> {
   late final Future<PublicProfileDTO> _profileFuture;
   bool _isProcessingAction = false;
+  String? _actionError;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -92,33 +94,36 @@ class _PublicProfileViewScreenState
 
     setState(() {
       _isProcessingAction = true;
+      _actionError = null;
     });
 
     final name = _listedName;
     try {
-      final MutualMatchInfo? mutualMatch;
+      // Last 24 Hours only has a like, never a pass.
+      final result = widget.isFromLast24Hours
+          ? await ref.read(last24HoursProvider.notifier).takeMatchAction(widget.matchId)
+          : await ref.read(matchBatchProvider.notifier).takeMatchAction(widget.matchId, liked);
+      if (!mounted) return;
 
-      if (widget.isFromLast24Hours) {
-        // Use Last24HoursNotifier for profiles from Last 24 Hours screen
-        // Note: Last 24 Hours only supports "like" action, not "pass"
-        final last24Notifier = ref.read(last24HoursProvider.notifier);
-        mutualMatch = await last24Notifier.takeMatchAction(widget.matchId);
-      } else {
-        // Use MatchBatchNotifier for regular match profiles
-        final matchNotifier = ref.read(matchBatchProvider.notifier);
-        mutualMatch = await matchNotifier.takeMatchAction(
-          widget.matchId,
-          liked,
+      final failure = result.failure;
+      if (failure != null) {
+        final message = MatchActionCopy.failed(
+          failure,
+          name: name,
+          reconsidering: widget.isFromLast24Hours,
         );
-      }
-
-      if (mutualMatch != null && mounted) {
-        // Show mutual match dialog
-        _showMutualMatchDialog(mutualMatch);
-      } else if (mounted) {
+        if (failure.canRetry) {
+          _actionError = message;
+        } else {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        }
+      } else if (result.mutualMatch != null) {
+        _showMutualMatchDialog(result.mutualMatch!);
+      } else {
         // Go back to matches screen after action
         Navigator.of(context).pop();
-        if (liked && name != null && _listedName == null) askToHearIfLikedBack(context, ref, name);
+        if (liked && name != null) askToHearIfLikedBack(context, ref, name);
       }
     } finally {
       if (mounted) {
@@ -129,7 +134,7 @@ class _PublicProfileViewScreenState
     }
   }
 
-  /// Their name while they're waiting for a like or pass; null once one is saved.
+  /// Their name, from the list this was opened from.
   String? get _listedName {
     final profiles = widget.isFromLast24Hours
         ? ref.read(last24HoursProvider).profiles
@@ -322,10 +327,12 @@ class _PublicProfileViewScreenState
                       child: widget.isFromLast24Hours
                           ? SingleActionButton(
                               isProcessing: _isProcessingAction,
+                              errorMessage: _actionError,
                               onPressed: () => _handleAction(true),
                             )
                           : MatchActionButtons(
                               isProcessing: _isProcessingAction,
+                              errorMessage: _actionError,
                               onPass: () => _handleAction(false),
                               onLike: () => _handleAction(true),
                             ),

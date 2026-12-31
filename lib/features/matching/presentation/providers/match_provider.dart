@@ -5,6 +5,7 @@ import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/core/time/server_clock.dart';
 import 'package:eros_app/features/matching/data/repositories/match_repository.dart';
 import 'package:eros_app/features/matching/data/services/match_storage_service.dart';
+import 'package:eros_app/features/matching/domain/models/match_action_result.dart';
 import 'package:eros_app/features/matching/domain/models/match_models.dart';
 import 'package:eros_app/features/profile/presentation/providers/profile_creation_provider.dart';
 
@@ -305,42 +306,17 @@ class MatchBatchNotifier extends StateNotifier<MatchBatchState> {
     return _storageService.getTimeUntilReset();
   }
 
-  /// Take action on a match (like or pass)
-  /// Returns MutualMatchInfo if it's a mutual match, null otherwise
-  Future<MutualMatchInfo?> takeMatchAction(int matchId, bool liked) async {
+  /// Saves a like or pass. The person leaves the batch unless it's worth trying again.
+  Future<MatchActionResult> takeMatchAction(int matchId, bool liked) async {
     try {
-      _logger.d('🎯 Taking action on match $matchId: ${liked ? "LIKE" : "PASS"}');
-
-      final mutualMatchInfo = await _repository.takeMatchAction(matchId, liked);
-
-      // Remove profile from current batch regardless of mutual match
+      final mutualMatch = await _repository.takeMatchAction(matchId, liked);
       removeProfile(matchId);
-
-      if (mutualMatchInfo != null) {
-        _logger.d('🎉 MUTUAL MATCH detected!');
-      }
-
-      return mutualMatchInfo;
-    } on ConflictException {
-      _logger.w('⚠️  Already took action on this match');
-      // Remove from UI since action was already taken
-      removeProfile(matchId);
-      state = state.copyWith(
-        errorMessage: 'You already took action on this match',
-      );
-      return null;
-    } on ApiException catch (e) {
-      _logger.e('🚨 Failed to take match action', error: e);
-      state = state.copyWith(
-        errorMessage: e.message,
-      );
-      return null;
+      return MatchActionResult.saved(mutualMatch);
     } catch (e, stackTrace) {
-      _logger.e('🚨 Unexpected error taking match action', error: e, stackTrace: stackTrace);
-      state = state.copyWith(
-        errorMessage: 'Failed to process your action',
-      );
-      return null;
+      final failure = MatchActionFailure.from(e);
+      _logger.e('Like or pass not saved: ${failure.name}', error: e, stackTrace: stackTrace);
+      if (!failure.canRetry) removeProfile(matchId);
+      return MatchActionResult.failed(failure);
     }
   }
 }
@@ -440,43 +416,18 @@ class Last24HoursNotifier extends StateNotifier<Last24HoursState> {
     fetchLast24HourPasses();
   }
 
-  /// Take action on a match from last 24 hours (only like is allowed)
-  /// Returns MutualMatchInfo if it's a mutual match, null otherwise
-  Future<MutualMatchInfo?> takeMatchAction(int matchId) async {
+  /// Saves a like on someone the user passed on (only a like is allowed here). They leave the list
+  /// unless it's worth trying again.
+  Future<MatchActionResult> takeMatchAction(int matchId) async {
     try {
-      _logger.d('🎯 Taking like action on last 24 hour match $matchId');
-
-      final mutualMatchInfo = await _repository.takeMatchAction(matchId, true);
-
-      // Remove profile from list regardless of mutual match
+      final mutualMatch = await _repository.takeMatchAction(matchId, true);
       removeProfile(matchId);
-
-      if (mutualMatchInfo != null) {
-        _logger.d('🎉 MUTUAL MATCH detected!');
-      }
-
-      return mutualMatchInfo;
-    } on ConflictException {
-      _logger.w('⚠️  Already took action on this match');
-      // Remove from UI since action was already taken
-      removeProfile(matchId);
-      state = state.copyWith(
-        errorMessage: 'You already took action on this match',
-      );
-      return null;
-    } on ApiException catch (e) {
-      _logger.e('🚨 Failed to take match action', error: e);
-      state = state.copyWith(
-        errorMessage: e.message,
-      );
-      return null;
+      return MatchActionResult.saved(mutualMatch);
     } catch (e, stackTrace) {
-      _logger.e('🚨 Unexpected error taking match action',
-          error: e, stackTrace: stackTrace);
-      state = state.copyWith(
-        errorMessage: 'Failed to process your action',
-      );
-      return null;
+      final failure = MatchActionFailure.from(e);
+      _logger.e('Like not saved: ${failure.name}', error: e, stackTrace: stackTrace);
+      if (!failure.canRetry) removeProfile(matchId);
+      return MatchActionResult.failed(failure);
     }
   }
 

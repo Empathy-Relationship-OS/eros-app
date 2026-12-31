@@ -5,6 +5,7 @@ import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/features/matching/domain/models/match_models.dart';
 import 'package:eros_app/features/matching/presentation/like_push_prompt.dart';
 import 'package:eros_app/features/matching/presentation/providers/match_provider.dart';
+import 'package:eros_app/features/matching/presentation/widgets/match_action_copy.dart';
 import 'package:eros_app/features/matching/presentation/widgets/match_card_components.dart';
 import 'package:eros_app/features/matching/presentation/screens/public_profile_view_screen.dart';
 import 'package:eros_app/features/safety/presentation/profile_safety_flow.dart';
@@ -117,23 +118,32 @@ class _CarouselCardV2 extends ConsumerStatefulWidget {
 
 class _CarouselCardV2State extends ConsumerState<_CarouselCardV2> {
   bool _isProcessingAction = false;
+  String? _actionError;
 
   Future<void> _handleAction(bool liked) async {
     if (_isProcessingAction) return;
 
     setState(() {
       _isProcessingAction = true;
+      _actionError = null;
     });
 
     try {
-      final mutualMatch = await widget.notifier.takeMatchAction(
-        widget.profile.matchId,
-        liked,
-      );
+      final result = await widget.notifier.takeMatchAction(widget.profile.matchId, liked);
+      if (!mounted) return;
 
-      if (mutualMatch != null && mounted) {
-        _showMutualMatchDialog(mutualMatch);
-      } else if (liked && mounted && !_isInBatch) {
+      final failure = result.failure;
+      if (failure != null) {
+        final message = MatchActionCopy.failed(failure, name: widget.profile.name);
+        if (failure.canRetry) {
+          _actionError = message;
+        } else {
+          // The card goes, so say why somewhere that stays.
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        }
+      } else if (result.mutualMatch != null) {
+        _showMutualMatchDialog(result.mutualMatch!);
+      } else if (liked) {
         askToHearIfLikedBack(context, ref, widget.profile.name);
       }
     } finally {
@@ -144,10 +154,6 @@ class _CarouselCardV2State extends ConsumerState<_CarouselCardV2> {
       }
     }
   }
-
-  /// False once the like or pass is saved. If it fails, the person stays.
-  bool get _isInBatch =>
-      ref.read(matchBatchProvider).profiles.any((p) => p.matchId == widget.profile.matchId);
 
   void _showMutualMatchDialog(MutualMatchInfo mutualMatch) {
     showDialog(
@@ -226,6 +232,7 @@ class _CarouselCardV2State extends ConsumerState<_CarouselCardV2> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: MatchActionButtons(
             isProcessing: _isProcessingAction,
+            errorMessage: _actionError,
             onPass: () => _handleAction(false),
             onLike: () => _handleAction(true),
           ),

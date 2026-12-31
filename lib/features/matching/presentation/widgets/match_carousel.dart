@@ -100,10 +100,11 @@ class _CarouselCardState extends ConsumerState<_CarouselCard> {
     });
 
     try {
-      final mutualMatch = await widget.notifier.takeMatchAction(
+      final result = await widget.notifier.takeMatchAction(
         widget.profile.matchId,
         liked,
       );
+      final mutualMatch = result.mutualMatch;
 
       if (mutualMatch != null && mounted) {
         _showMutualMatchDialog(mutualMatch);

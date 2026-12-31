@@ -90,8 +90,10 @@ class MatchRepository {
       }
 
       // 200 OK - mutual match!
-      // Response structure: { mutualMatchInfo: {...}, dateId: 4 }
-      final mutualMatchInfoData = response['mutualMatchInfo'] as Map<String, dynamic>;
+      // Response structure: { mutualMatchInfo: {...}, dateId: 4 }, or the match info on its own
+      // when no date was made.
+      final mutualMatchInfoData =
+          response['mutualMatchInfo'] as Map<String, dynamic>? ?? response;
       final dateId = response['dateId'] as int?;
 
       // Merge dateId into mutualMatchInfo for parsing

@@ -7,6 +7,7 @@ import 'package:eros_app/features/matching/domain/models/match_models.dart';
 import 'package:eros_app/features/matching/presentation/like_push_prompt.dart';
 import 'package:eros_app/features/matching/presentation/providers/match_provider.dart';
 import 'package:eros_app/features/matching/presentation/screens/public_profile_view_screen.dart';
+import 'package:eros_app/features/matching/presentation/widgets/match_action_copy.dart';
 import 'package:eros_app/features/matching/presentation/widgets/match_card_components.dart';
 
 /// Screen displaying profiles user passed on in the last 24 hours
@@ -175,22 +176,35 @@ class _Last24HourCard extends ConsumerStatefulWidget {
 
 class _Last24HourCardState extends ConsumerState<_Last24HourCard> {
   bool _isProcessingAction = false;
+  String? _actionError;
 
   Future<void> _handleLike() async {
     if (_isProcessingAction) return;
 
     setState(() {
       _isProcessingAction = true;
+      _actionError = null;
     });
 
     try {
-      final mutualMatch = await ref
+      final result = await ref
           .read(last24HoursProvider.notifier)
           .takeMatchAction(widget.profile.matchId);
+      if (!mounted) return;
 
-      if (mutualMatch != null && mounted) {
-        _showMutualMatchDialog(mutualMatch);
-      } else if (mounted && !_isListed) {
+      final failure = result.failure;
+      if (failure != null) {
+        final message =
+            MatchActionCopy.failed(failure, name: widget.profile.name, reconsidering: true);
+        if (failure.canRetry) {
+          _actionError = message;
+        } else {
+          // The card goes, so say why somewhere that stays.
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        }
+      } else if (result.mutualMatch != null) {
+        _showMutualMatchDialog(result.mutualMatch!);
+      } else {
         askToHearIfLikedBack(context, ref, widget.profile.name);
       }
     } finally {
@@ -201,10 +215,6 @@ class _Last24HourCardState extends ConsumerState<_Last24HourCard> {
       }
     }
   }
-
-  /// False once the like is saved. If it fails, the person stays.
-  bool get _isListed =>
-      ref.read(last24HoursProvider).profiles.any((p) => p.matchId == widget.profile.matchId);
 
   void _showMutualMatchDialog(MutualMatchInfo mutualMatch) {
     showDialog(
@@ -266,6 +276,7 @@ class _Last24HourCardState extends ConsumerState<_Last24HourCard> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: SingleActionButton(
                 isProcessing: _isProcessingAction,
+                errorMessage: _actionError,
                 onPressed: _handleLike,
               ),
             ),
