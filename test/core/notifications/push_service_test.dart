@@ -84,6 +84,81 @@ void main() {
     });
   });
 
+  group('time zone', () {
+    Future<void> signInWith(Future<String> Function() timeZone) async {
+      service.dispose();
+      service = PushService(
+        messaging: messaging,
+        apiClient: () => api,
+        platform: 'IOS',
+        timeZone: timeZone,
+      );
+      await service.userChanged('alice');
+    }
+
+    test('goes with the token', () async {
+      await signInWith(() async => 'Europe/London');
+
+      expect(api.posts.single.data,
+          {'token': 'fcm-token-1', 'platform': 'IOS', 'timeZone': 'Europe/London'});
+    });
+
+    test('is left out when the phone cannot say, and the token still posts', () async {
+      await signInWith(() async => throw StateError('no such method'));
+
+      expect(api.posts.single.data, {'token': 'fcm-token-1', 'platform': 'IOS'});
+    });
+  });
+
+  group('resumed', () {
+    late DateTime now;
+    late String zone;
+
+    setUp(() {
+      now = DateTime(2026, 12, 30, 9);
+      zone = 'Europe/London';
+      service.dispose();
+      service = PushService(
+        messaging: messaging,
+        apiClient: () => api,
+        platform: 'IOS',
+        timeZone: () async => zone,
+        now: () => now,
+      );
+    });
+
+    test('posts again after 12 hours, with where the phone is now', () async {
+      await service.userChanged('alice');
+      now = now.add(const Duration(hours: 11, minutes: 59));
+      await service.resumed();
+      expect(api.posts, hasLength(1));
+
+      now = now.add(const Duration(minutes: 1));
+      zone = 'America/Chicago';
+      await service.resumed();
+      await service.resumed();
+
+      expect(api.posts, hasLength(2));
+      expect(api.posts.last.data['timeZone'], 'America/Chicago');
+    });
+
+    test('tries again at once if the last post failed', () async {
+      api.error = ServerException('down');
+      await service.userChanged('alice');
+      api.error = null;
+
+      await service.resumed();
+
+      expect(api.posts, hasLength(2));
+    });
+
+    test('posts nothing while signed out', () async {
+      await service.resumed();
+
+      expect(api.posts, isEmpty);
+    });
+  });
+
   group('removeToken', () {
     test('posts the token to /remove, then deletes it locally', () async {
       await service.userChanged('alice');

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:eros_app/core/network/api_client.dart';
@@ -25,12 +26,16 @@ class PushService {
     required MessagingClient messaging,
     required ApiClient Function() apiClient,
     required String platform,
+    Future<String> Function()? timeZone,
     PushOptOutStore? optOut,
+    DateTime Function()? now,
     Logger? logger,
   })  : _messaging = messaging,
         _apiClient = apiClient,
         _platform = platform,
+        _timeZone = timeZone,
         _optOut = optOut,
+        _now = now ?? DateTime.now,
         _logger = logger ?? Logger();
 
   final MessagingClient _messaging;
@@ -40,6 +45,14 @@ class PushService {
 
   /// `IOS` or `ANDROID`, as `user_devices.platform` takes it.
   final String _platform;
+
+  /// The phone's IANA time zone, such as `Europe/London`. The backend sends the daily push by it.
+  final Future<String> Function()? _timeZone;
+
+  final DateTime Function() _now;
+
+  /// When the token was last posted, so [resumed] doesn't post it every time.
+  DateTime? _lastSynced;
 
   /// Whether the user turned notifications off in App Settings. Null means they can't have.
   final PushOptOutStore? _optOut;
@@ -65,6 +78,17 @@ class PushService {
     _uid = uid;
     if (uid != null) await syncToken();
   }
+
+  /// The app came back to the foreground. Posts the token again if it has been [_resyncAfter] since
+  /// the last time, as a phone can keep the app open for weeks: the backend stops the daily push for
+  /// someone it hasn't seen lately, and the phone may be in another time zone by now.
+  Future<void> resumed() async {
+    final last = _lastSynced;
+    if (last != null && _now().difference(last) < _resyncAfter) return;
+    await syncToken();
+  }
+
+  static const Duration _resyncAfter = Duration(hours: 12);
 
   Future<PushPermission> permissionStatus() async {
     try {
@@ -123,14 +147,26 @@ class PushService {
         _logger.d('🔔 No push token yet, will sync when it arrives');
         return;
       }
+      final timeZone = await _readTimeZone();
       if (_uid == null || isTurnedOff) return;
       await _apiClient().post<void>(
         ApiEndpoints.devices.register(),
-        data: {'token': current, 'platform': _platform},
+        data: {'token': current, 'platform': _platform, 'timeZone': ?timeZone},
       );
+      _lastSynced = _now();
       _logger.d('🔔 Push token synced');
     } catch (e) {
       _logger.w('⚠️  Push token sync failed', error: e);
+    }
+  }
+
+  /// Null if the phone won't say, in which case the backend keeps the last one it was given.
+  Future<String?> _readTimeZone() async {
+    try {
+      return await _timeZone?.call();
+    } catch (e) {
+      _logger.w('⚠️  Could not read the time zone', error: e);
+      return null;
     }
   }
 
@@ -183,6 +219,7 @@ final Provider<PushService> pushServiceProvider = Provider<PushService>((ref) {
     messaging: ref.watch(messagingClientProvider),
     apiClient: () => ref.read(apiClientProvider),
     platform: devicePlatform(),
+    timeZone: () async => (await FlutterTimezone.getLocalTimezone()).identifier,
     optOut: ref.watch(pushOptOutStoreProvider),
   );
   ref.onDispose(service.dispose);
