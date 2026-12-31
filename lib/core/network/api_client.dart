@@ -403,20 +403,36 @@ class ApiClient {
         );
 
       case 409:
-        // A deleted account signing up again (RFC-011 D-12). Told apart by its code, so every
-        // other 409 stays a plain ConflictException.
-        if (_extractErrorCode(responseData) == AccountDeletedFailure.code) {
-          return AccountDeletedFailure(
-            message ?? 'Account deleted',
-            statusCode: statusCode,
-            originalError: responseData,
-          );
+        // The 409s a screen answers in its own way, told apart by their code. Every other 409
+        // stays a plain ConflictException.
+        switch (_extractErrorCode(responseData)) {
+          // A deleted account signing up again (RFC-011 D-12).
+          case AccountDeletedFailure.code:
+            return AccountDeletedFailure(
+              message ?? 'Account deleted',
+              statusCode: statusCode,
+              originalError: responseData,
+            );
+          // Paying for a date that overlaps one the caller has already paid for.
+          case DateOverlapFailure.code:
+            return DateOverlapFailure(
+              message ?? 'Dates overlap',
+              statusCode: statusCode,
+              originalError: responseData,
+            );
+          case InsufficientBalanceFailure.code:
+            return InsufficientBalanceFailure(
+              message ?? 'Insufficient balance',
+              statusCode: statusCode,
+              originalError: responseData,
+            );
+          default:
+            return ConflictException(
+              message ?? 'Resource conflict',
+              statusCode: statusCode,
+              originalError: responseData,
+            );
         }
-        return ConflictException(
-          message ?? 'Resource conflict',
-          statusCode: statusCode,
-          originalError: responseData,
-        );
 
       case 429:
         // Extract Retry-After header if present

@@ -267,6 +267,15 @@ class DatesCopy {
   static const String depositDeadlineCaption =
       'If either of you hasn\'t committed by then, the date expires and any deposit is refunded.';
 
+  /// The viewer has already paid for a date that overlaps this one. Only ever shown to them.
+  static const String depositOverlapTitle = 'This overlaps a date you\'ve already paid for';
+
+  static const String depositOverlapBody =
+      'You haven\'t been charged. To go on this date, cancel the other one first. If you\'re keeping '
+      'the other one, cancel this date.';
+
+  static const String depositOverlapClose = 'Close';
+
   static const String depositSuccessBothPaid = 'You\'re both in';
 
   static String depositSuccessWaiting(String partnerName) =>

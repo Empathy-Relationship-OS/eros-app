@@ -119,6 +119,46 @@ class AccountDeletedFailure extends ConflictException {
   String toString() => 'AccountDeletedFailure: $message';
 }
 
+/// 409 `DATE_OVERLAP`: `POST /dates/{id}/deposit` when the caller has already paid for another date
+/// that overlaps this one. Nothing is charged, and paying again can't work until one of the two
+/// dates is cancelled.
+///
+/// It is about the caller's own dates only. Their partner must never be told.
+///
+/// It is a [ConflictException], so code that already handles a 409 keeps working.
+class DateOverlapFailure extends ConflictException {
+  /// The `error` code of the 409 body.
+  static const String code = 'DATE_OVERLAP';
+
+  const DateOverlapFailure(
+    super.message, {
+    super.statusCode = 409,
+    super.originalError,
+    super.stackTrace,
+  });
+
+  @override
+  String toString() => 'DateOverlapFailure: $message';
+}
+
+/// 409 `insufficient_balance`: the wallet holds fewer tokens than the action costs.
+///
+/// It is a [ConflictException], so code that already handles a 409 keeps working.
+class InsufficientBalanceFailure extends ConflictException {
+  /// The `error` code of the 409 body.
+  static const String code = 'insufficient_balance';
+
+  const InsufficientBalanceFailure(
+    super.message, {
+    super.statusCode = 409,
+    super.originalError,
+    super.stackTrace,
+  });
+
+  @override
+  String toString() => 'InsufficientBalanceFailure: $message';
+}
+
 /// 429 Too Many Requests - Rate limiting
 class RateLimitException extends ApiException {
   final Duration? retryAfter;

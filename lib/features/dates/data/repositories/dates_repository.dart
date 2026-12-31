@@ -139,7 +139,8 @@ class DatesRepository {
   /// Returns deposit payment response with new balance and transition info.
   ///
   /// Throws:
-  /// - [ConflictException] with 'insufficient_balance' if not enough tokens (409)
+  /// - [InsufficientBalanceFailure] if not enough tokens (409)
+  /// - [DateOverlapFailure] if the caller has paid for another date that overlaps this one (409)
   /// - [ConflictException] if wrong state, already paid, or deadline passed (409)
   /// - Other [ApiException] subclasses for other errors
   Future<DepositPaymentResponse> payDeposit(String dateId) async {
