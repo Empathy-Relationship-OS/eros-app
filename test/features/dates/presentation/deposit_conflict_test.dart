@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:eros_app/core/network/api_client_provider.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
@@ -6,6 +8,8 @@ import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/screens/deposit_sheet.dart';
 import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/safety/presentation/screens/report_result_screen.dart';
+import 'package:eros_app/features/safety/presentation/widgets/safety_copy.dart';
 import 'package:eros_app/features/wallet/presentation/screens/purchase_tokens_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +27,8 @@ import 'verification_wall_harness.dart';
 void main() {
   const depositPath = '/dates/7/deposit';
   const cancelPath = '/dates/7/cancel';
+  const reportPath = '/dates/7/report';
+  const balanceRequest = 'GET /wallet/balance';
   const backendOverlapMessage = 'This date would overlap with another date you have booked';
 
   final overlap = reply(409, apiError('DATE_OVERLAP', backendOverlapMessage));
@@ -185,6 +191,75 @@ void main() {
     });
   });
 
+  /// The sheet only knows the date as it was when it opened, so it has to go once the date ends,
+  /// however that happened.
+  group('once the date has ended, the sheet is gone', () {
+    /// The sheet, even under another screen.
+    final sheet = find.byType(DepositSheet, skipOffstage: false);
+
+    /// Opens the sheet and confirms the cancel dialog, on safety grounds if [safety].
+    Future<void> cancel(WidgetTester tester, {bool safety = false}) async {
+      await open(tester);
+      await tester.tap(cancelThisDate);
+      await tester.pumpAndSettle();
+      if (safety) {
+        await tester.tap(find.text(SafetyCopy.cancelNotSafe));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text(DatesCopy.cancelConfirmButton));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('after a safety cancel, leaving the report result on screen', (tester) async {
+      await cancel(tester, safety: true);
+
+      expect(http.sent('POST', reportPath), hasLength(1));
+      expect(find.byType(ReportResultScreen), findsOneWidget);
+      expect(sheet, findsNothing);
+
+      await tester.tap(find.text(SafetyCopy.done));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportResultScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('when a cancel is refused because it had already ended', (tester) async {
+      http.responses['POST $cancelPath'] =
+          reply(409, apiError('conflict', 'Date 7 is already cancelled'));
+      await cancel(tester);
+
+      expect(sheet, findsNothing);
+      expect(find.text(DatesCopy.cancelSomethingChanged), findsOneWidget);
+    });
+
+    testWidgets('when a safety cancel is refused because it had already ended', (tester) async {
+      http.responses['POST $reportPath'] = reply(409, apiError('conflict'));
+      await cancel(tester, safety: true);
+
+      expect(sheet, findsNothing);
+      expect(find.text(SafetyCopy.alreadyEndedOnCancel), findsOneWidget);
+    });
+
+    testWidgets('but it stays when the cancel fails for another reason', (tester) async {
+      http.responses['POST $cancelPath'] = reply(400, apiError('bad_request', 'Try later'));
+      await cancel(tester);
+
+      expect(http.sent('POST', cancelPath), hasLength(1));
+      expect(find.byType(CancelDateDialog), findsNothing);
+      expect(sheet, findsOneWidget);
+    });
+
+    testWidgets('and it stays when the person keeps the date', (tester) async {
+      await open(tester);
+      await tester.tap(cancelThisDate);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(DatesCopy.cancelKeepButton));
+      await tester.pumpAndSettle();
+
+      expect(sheet, findsOneWidget);
+    });
+  });
+
   group('insufficient_balance', () {
     testWidgets('switches to topping up and shows the real balance', (tester) async {
       http.responses['POST $depositPath'] = insufficientBalance;
@@ -202,6 +277,37 @@ void main() {
       expect(find.text(DatesCopy.depositBalanceLabel('2.0')), findsOneWidget);
       expect(find.byIcon(Icons.warning_rounded), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    /// Opens the sheet again with 20 on it and the next balance read still under way.
+    ///
+    /// Completing the result answers that read with the 20 it was sent for.
+    Future<Completer<void>> openWithReadUnderWay(WidgetTester tester) async {
+      await open(tester);
+      Navigator.of(tester.element(find.byType(DepositSheet))).pop();
+      await tester.pumpAndSettle();
+
+      final slowRead = Completer<void>();
+      http.held[balanceRequest] = [(release: slowRead.future, response: wallet(20))];
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(DatesCopy.depositBalanceLabel('20.0')), findsOneWidget);
+      return slowRead;
+    }
+
+    testWidgets('shows the balance after the refusal, not one already being read', (tester) async {
+      http.responses['POST $depositPath'] = insufficientBalance;
+      final slowRead = await openWithReadUnderWay(tester);
+
+      // Spent elsewhere after that read was sent.
+      http.responses[balanceRequest] = wallet(2);
+      await tester.tap(commit);
+      await tester.pumpAndSettle();
+      slowRead.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(DatesCopy.depositTopUpButton), findsOneWidget);
+      expect(find.text(DatesCopy.depositBalanceLabel('2.0')), findsOneWidget);
     });
 
     testWidgets('after topping up, the sheet can commit', (tester) async {
