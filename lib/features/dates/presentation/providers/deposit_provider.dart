@@ -26,7 +26,8 @@ class DepositNotifier {
   /// - transitionedToRanking: true if ready to rank venues
   ///
   /// Throws:
-  /// - [ConflictException] with 'insufficient_balance' if not enough tokens
+  /// - [InsufficientBalanceFailure] if not enough tokens
+  /// - [DateOverlapFailure] if the caller has paid for another date that overlaps this one
   /// - [ConflictException] if wrong state, already paid, or deadline passed
   /// - Other [ApiException] subclasses for other errors
   Future<DepositPaymentResponse> payDeposit() async {

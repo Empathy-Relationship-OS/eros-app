@@ -8,6 +8,7 @@ import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/features/dates/presentation/providers/cancel_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_verification_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/deposit_provider.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_verification_wall.dart';
@@ -50,6 +51,9 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
   bool _isSubmitting = false;
   bool _needsTopUp = false;
 
+  /// The backend refused because the viewer has already paid for a date that overlaps this one.
+  bool _overlapsAnotherDate = false;
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +69,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
   Widget build(BuildContext context) {
     // Opened while the wall is up (a stale screen): the wall, not the commit button.
     if (ref.watch(dateVerificationWallProvider(_dateId))) return _buildVerificationWall(context);
+    if (_overlapsAnotherDate) return _buildOverlap(context);
 
     final walletState = ref.watch(walletBalanceProvider);
     final balance = walletState.balance?.balance.toString() ?? '0.00';
@@ -78,7 +83,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         : ParticipantDepositStatus.notApplicable;
 
     final textTheme = Theme.of(context).textTheme;
-    final shortOfTokens = !hasSufficientBalance && !_needsTopUp;
+    final shortOfTokens = !hasSufficientBalance || _needsTopUp;
 
     return Container(
       decoration: const BoxDecoration(
@@ -97,26 +102,7 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
               const SizedBox(height: 8),
 
               // Agreed time range
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryTint,
-                  borderRadius: BorderRadius.circular(AppRadius.input),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_today,
-                      size: 16,
-                      color: AppColors.primaryDeep,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(widget.agreedTimeRange, style: textTheme.titleSmall),
-                    ),
-                  ],
-                ),
-              ),
+              _buildAgreedTime(context),
               const SizedBox(height: 24),
 
               // Amount block
@@ -248,10 +234,89 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
     );
   }
 
-  void _showCancelDialog(BuildContext context) {
+  Widget _buildAgreedTime(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryTint,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.calendar_today,
+            size: 16,
+            color: AppColors.primaryDeep,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.agreedTimeRange,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// In place of the sheet's form once the backend says this date overlaps one the viewer has paid
+  /// for. Paying can't work until one of the two is cancelled, so cancelling takes the commit
+  /// button's place.
+  Widget _buildOverlap(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Read out by a screen reader, since it replaces the form without a new screen.
+              Semantics(
+                liveRegion: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(DatesCopy.depositOverlapTitle, style: textTheme.headlineMedium),
+                    const SizedBox(height: 16),
+                    _buildAgreedTime(context),
+                    const SizedBox(height: 16),
+                    Text(DatesCopy.depositOverlapBody, style: textTheme.bodyMedium),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              AppButton(
+                label: 'Cancel this date',
+                kind: AppButtonKind.secondary,
+                onPressed: () => _showCancelDialog(context),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: AppTheme.quietLink,
+                  child: const Text(DatesCopy.depositOverlapClose),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCancelDialog(BuildContext context) async {
     final currentUid = ref.read(authServiceProvider).currentUser?.uid ?? '';
 
-    showDialog(
+    await showDialog<void>(
       context: context,
       builder: (context) => CancelDateDialog(
         dateId: widget.dateDetail.dateId.toString(),
@@ -260,6 +325,10 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         currentUid: currentUid,
       ),
     );
+
+    // Cancelled: there is nothing left to pay, so the sheet goes too.
+    if (!context.mounted) return;
+    if (ref.read(cancelProvider(_dateId)).result != null) Navigator.of(context).pop();
   }
 
   Future<void> _handleCommit() async {
@@ -321,24 +390,31 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
       setState(() => _isSubmitting = false);
       // The wall replaces the sheet's form, no error toast (VF-F4).
       unawaited(ref.read(dateVerificationRaisedProvider(_dateId).notifier).raise());
-    } on ConflictException catch (e) {
+    } on InsufficientBalanceFailure {
       if (!mounted) return;
-
-      if (e.message.contains('insufficient_balance')) {
-        // Switch to top-up mode
-        setState(() {
-          _isSubmitting = false;
-          _needsTopUp = true;
-        });
-      } else {
-        // Conflict: already paid, deadline passed, or state changed
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(DatesCopy.cancelSomethingChanged),
-          ),
-        );
-      }
+      // Switch to top-up mode
+      setState(() {
+        _isSubmitting = false;
+        _needsTopUp = true;
+      });
+      // The balance on the sheet was out of date.
+      unawaited(ref.read(walletBalanceProvider.notifier).fetchBalance());
+    } on DateOverlapFailure {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _overlapsAnotherDate = true;
+      });
+    } on ConflictException {
+      if (!mounted) return;
+      // Already paid, deadline passed, or state changed. The message names internal states, so it
+      // isn't shown.
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(DatesCopy.cancelSomethingChanged),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -357,8 +433,10 @@ class _DepositSheetState extends ConsumerState<DepositSheet> {
         builder: (_) => const PurchaseTokensScreen(),
       ),
     ).then((_) {
-      // On return, refetch balance and reset top-up flag
-      ref.refresh(walletBalanceProvider);
+      if (!mounted) return;
+      // On return, refetch balance and reset top-up flag. Refreshing the provider instead would
+      // empty it without fetching, and the sheet would ask for another top-up.
+      ref.read(walletBalanceProvider.notifier).fetchBalance();
       setState(() => _needsTopUp = false);
     });
   }
