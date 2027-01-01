@@ -8,28 +8,38 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('package savings', () {
-    test('a single token saves nothing, and each bigger package saves more', () {
-      expect(TokenPackageType.starter.savingPercent, 0);
-      expect(TokenPackageType.popular.savingPercent, 5);
-      expect(TokenPackageType.premium.savingPercent, 7);
-    });
+    for (final currency in ['GBP', 'USD']) {
+      test('in $currency, one token saves nothing and each bigger package saves more', () {
+        expect(TokenPackageType.starter.savingPercent(currency), 0);
+        expect(TokenPackageType.popular.savingPercent(currency), 5);
+        expect(TokenPackageType.premium.savingPercent(currency), 7);
+      });
 
-    test('the best saving is the biggest package saving', () {
-      expect(TokenPackageType.bestSavingPercent, TokenPackageType.premium.savingPercent);
-      expect(WalletCopy.packSaving, contains('7%'));
-    });
+      test('in $currency, the best saving is the biggest package saving', () {
+        expect(TokenPackageType.bestSavingPercent(currency), 7);
+        expect(WalletCopy.packSaving(currency), contains('7%'));
+      });
+    }
   });
 
   group('prices in the wallet currency', () {
-    test('a pack costs the same number of dollars as pounds', () {
+    test('each currency has its own prices, the same as the backend charges', () {
+      List<int> prices(String? currency) =>
+          [for (final package in TokenPackageType.values) package.priceInMinorUnits(currency)];
+      expect(prices('GBP'), [700, 2000, 3250]);
+      expect(prices('USD'), [1000, 2850, 4650]);
+      expect(prices('usd'), prices('USD'));
+      expect(prices(null), prices('GBP'));
+    });
+
+    test('a price shows in its own currency', () {
       expect(TokenPackageType.popular.formattedPriceIn('GBP'), '£20.00');
-      expect(TokenPackageType.popular.formattedPriceIn('USD'), '\$20.00');
-      expect(TokenPackageType.premium.formattedPriceIn('usd'), '\$32.50');
-      expect(TokenPackageType.starter.formattedPriceIn(null), '£7.00');
+      expect(TokenPackageType.popular.formattedPriceIn('USD'), '\$28.50');
+      expect(TokenPackageType.popular.formattedPricePerTokenIn('USD'), '\$9.50');
     });
 
     test('the single-token line uses the wallet currency', () {
-      expect(WalletCopy.singleTokenPrice('USD'), endsWith('A single token costs \$7.00.'));
+      expect(WalletCopy.singleTokenPrice('USD'), endsWith('A single token costs \$10.00.'));
       expect(WalletCopy.singleTokenPrice('GBP'), endsWith('A single token costs £7.00.'));
     });
 
@@ -70,7 +80,7 @@ void main() {
 
       expect(find.text(WalletCopy.refundRule), findsOneWidget);
       expect(find.text(WalletCopy.packageRefundRule), findsOneWidget);
-      expect(find.text(WalletCopy.packSaving), findsOneWidget);
+      expect(find.text(WalletCopy.packSaving('GBP')), findsOneWidget);
       expect(find.textContaining('32%'), findsNothing);
       // The backend's cancellation rule: who loses a deposit depends on both having paid, not on
       // how long is left, and a date can't be moved.

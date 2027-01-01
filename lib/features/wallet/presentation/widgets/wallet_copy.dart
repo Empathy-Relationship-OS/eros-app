@@ -90,9 +90,10 @@ class WalletCopy {
   /// The line beside the checkbox on the package screen.
   static const String acceptTerms = 'I accept the terms and conditions. $refundRule';
 
-  /// "You can save up to 7% by buying tokens in a pack.", from the packages' own prices.
-  static String get packSaving =>
-      'You can save up to ${TokenPackageType.bestSavingPercent}% by buying tokens in a pack.';
+  /// "You can save up to 7% by buying tokens in a pack.", from the packages' own prices in
+  /// the wallet's [currency].
+  static String packSaving(String? currency) =>
+      'You can save up to ${TokenPackageType.bestSavingPercent(currency)}% by buying tokens in a pack.';
 
   /// "In Muse, you use date tokens to pay for your dates. A single token costs £7.00.", in the
   /// wallet's [currency].

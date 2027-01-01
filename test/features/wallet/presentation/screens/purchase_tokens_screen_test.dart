@@ -274,9 +274,9 @@ void main() {
     testWidgets('a USD wallet sees dollar prices and no pounds', (WidgetTester tester) async {
       await pumpPackages(tester, 'USD', selected: TokenPackageType.popular);
 
-      expect(find.text('\$20.00'), findsOneWidget);
-      expect(find.text('\$6.67/token'), findsOneWidget);
-      expect(find.textContaining('Continue to payment (\$20.00)'), findsOneWidget);
+      expect(find.text('\$28.50'), findsOneWidget);
+      expect(find.text('\$9.50/token'), findsOneWidget);
+      expect(find.textContaining('Continue to payment (\$28.50)'), findsOneWidget);
       expect(find.textContaining('£'), findsNothing);
     });
 
@@ -330,7 +330,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('\$32.50'), findsOneWidget);
+      expect(find.text('\$46.50'), findsOneWidget);
       expect(find.textContaining('£'), findsNothing);
     });
   });

@@ -52,7 +52,7 @@ class WalletInfoScreen extends ConsumerWidget {
               items: [
                 _InfoItem(
                   icon: Icons.sell_outlined,
-                  text: WalletCopy.packSaving,
+                  text: WalletCopy.packSaving(currency),
                 ),
                 _InfoItem(
                   icon: Icons.autorenew,

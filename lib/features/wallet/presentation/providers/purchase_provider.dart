@@ -335,11 +335,12 @@ class PurchaseNotifier extends StateNotifier<PurchaseState> {
 
   /// The payment method approved in the Apple Pay or Google Pay sheet, or null if the user closed it.
   Future<String?> _approveWithPlatformPay() async {
+    // The payment screen only offers this once the wallet's currency is known
+    final currency = _ref.read(walletCurrencyProvider)!.toUpperCase();
     try {
       return await _stripeService.createPlatformPayPaymentMethod(
-        amountInMinorUnits: state.selectedPackage!.priceInMinorUnits,
-        // The payment screen only offers this once the wallet's currency is known
-        currency: _ref.read(walletCurrencyProvider)!.toUpperCase(),
+        amountInMinorUnits: state.selectedPackage!.priceInMinorUnits(currency),
+        currency: currency,
       );
     } on StripeException catch (e) {
       if (e.error.code == FailureCode.Canceled) return null;
