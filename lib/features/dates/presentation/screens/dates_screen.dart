@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
+import 'package:eros_app/core/navigation/app_navigator.dart';
 import 'package:eros_app/features/date_preferences/presentation/widgets/date_preferences_prompts.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
@@ -20,11 +21,43 @@ import 'package:eros_app/features/dates/presentation/screens/date_history_screen
 /// - History icon in app bar (clock arrow) pushes to history screen
 /// - "How Muse works" link below cards
 /// - "Tell us what dates you like" card on top while date preferences aren't set (RFC-005 §6.3)
-class DatesScreen extends ConsumerWidget {
+class DatesScreen extends ConsumerStatefulWidget {
   const DatesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DatesScreen> createState() => _DatesScreenState();
+}
+
+class _DatesScreenState extends ConsumerState<DatesScreen> with RouteAware {
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null && route != _route) {
+      if (_route != null) appPageRouteObserver.unsubscribe(this);
+      _route = route;
+      appPageRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    appPageRouteObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  /// Something shown on top of the home screen closed: a date (from here, a match or a push), the
+  /// times picker or the deposit sheet. Any of them may have moved a date on, so read the list
+  /// again rather than ask for a step that's already done.
+  @override
+  void didPopNext() {
+    ref.read(activeDatesProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final activeDatesState = ref.watch(activeDatesProvider);
     final authService = ref.watch(authServiceProvider);
 

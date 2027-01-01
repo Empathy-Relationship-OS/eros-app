@@ -55,7 +55,7 @@ class DateCard extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Status pill (state-only fallback since DateSummary lacks detail)
+              // Status pill: whose turn it is
               _buildStatusPill(),
             ],
           ),
@@ -129,13 +129,10 @@ class DateCard extends StatelessWidget {
   }
 
   Widget _buildStatusPill() {
-    // Per UI-3: Use state-only fallback text since DateSummary lacks
-    // deposit status, per-round info, and rankings
     final (pillText, tone) = _getStatePill();
-    final isActionable = _isActionableState();
 
-    // Wrap in InkWell if this is an actionable state and onActionTap is provided
-    if (isActionable && onActionTap != null) {
+    // Wrap in InkWell if it's the viewer's turn and onActionTap is provided
+    if (_isViewersTurn() && onActionTap != null) {
       return InkWell(
         onTap: onActionTap,
         borderRadius: BorderRadius.circular(AppRadius.input),
@@ -153,13 +150,16 @@ class DateCard extends StatelessWidget {
     );
   }
 
-  /// Returns true if the current state requires user action
+  /// Returns true if the current state asks something of each person
   bool _isActionableState() {
     return date.state == DateState.awaitingAvailability ||
         date.state == DateState.awaitingDeposit ||
         date.state == DateState.awaitingVenueRanking ||
         date.state == DateState.awaitingPresenceConfirmation;
   }
+
+  /// Returns true if the viewer still has this step to do
+  bool _isViewersTurn() => _isActionableState() && !date.waitingForPartner;
 
   String _getStateBadgeText() {
     switch (date.state) {
@@ -188,13 +188,25 @@ class DateCard extends StatelessWidget {
   }
 
   (String, String) _getStatePill() {
+    // Done their part: the same words as the detail screen.
+    if (_isActionableState() && date.waitingForPartner) {
+      return DatesCopy.statusPill(
+        state: date.state,
+        partnerName: date.partnerName,
+        tokenCost: '', // only in the wording for someone who hasn't paid
+        youSubmitted: true,
+        youPaid: true,
+        youRanked: true,
+        youConfirmed: true,
+      );
+    }
+
     // The viewer must verify before this step's action (RFC-008 §5.3). Never about the partner.
-    if (date.verificationRequired && _isActionableState()) {
+    if (date.verificationRequired && _isViewersTurn()) {
       return (VerificationCopy.verifyToContinue, 'action');
     }
 
-    // State-only pill text (action row for each acting state)
-    // Per UI-3: The detail screen will refine this with actual status
+    // The viewer's turn, or nobody's. The detail screen adds the amount to pay.
     switch (date.state) {
       case DateState.awaitingAvailability:
         return ('Pick your times', 'action');

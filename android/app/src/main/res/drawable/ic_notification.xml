@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Muse heart for the status bar and notifications. Android draws only its shape, in one
+     colour, so the launcher icon can't be used: its square background would show as a plain blob.
+     Traced from the logo, with a heavier line and wider gaps so it reads at this size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.0837"
+        android:scaleY="0.0837"
+        android:translateX="-25.7"
+        android:translateY="-25.9">
+        <!-- Left loop -->
+        <path
+            android:pathData="M422,354 A64,65 0 1,0 397,480"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="17"
+            android:strokeLineCap="round" />
+        <!-- Its tail, inside the heart -->
+        <path
+            android:pathData="M429,478 A65,65 0 0,0 479,413"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="17"
+            android:strokeLineCap="round" />
+        <!-- Right lobe, down to the point and back up -->
+        <path
+            android:pathData="M455,370 A64,64 0 0,1 547,460 L451,557 L424,530 C391,497 389,438 422,404 Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="17"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

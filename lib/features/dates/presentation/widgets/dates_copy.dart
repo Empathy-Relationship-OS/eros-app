@@ -316,7 +316,7 @@ class DatesCopy {
 
   static const String venueSeeMenu = 'See menu';
 
-  static const String venueMenuOpenFailed = 'Could not open link';
+  static const String venueLinkFailed = 'Could not open link';
 
   // ====================
   // BOOKING CARD (UI-8)
