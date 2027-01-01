@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'core/auth/google_sign_in_config.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/notifications/push_host.dart';
+import 'core/theme/app_scroll_behavior.dart';
 import 'core/theme/app_theme.dart';
 import 'core/config/stripe_config.dart';
 import 'features/auth/presentation/screens/auth_loading_screen.dart';
@@ -108,6 +109,7 @@ class ErosApp extends StatelessWidget {
       title: 'Muse',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      scrollBehavior: const AppScrollBehavior(),
       // Always set: notification taps (RFC-006 §6.4) and the dev menu navigate through it.
       navigatorKey: appNavigatorKey,
       navigatorObservers: [appRouteObserver, appPageRouteObserver],
