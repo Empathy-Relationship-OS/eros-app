@@ -1,14 +1,12 @@
 import 'package:add_2_calendar/add_2_calendar.dart' as calendar;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/venue_links.dart';
 import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_menu.dart';
 
 /// UI-8: where and when, on the date screen from the moment a venue is assigned until the date
@@ -82,7 +80,7 @@ class BookingCard extends StatelessWidget {
                 label: DatesCopy.bookingDirections,
                 icon: Icons.directions,
                 kind: AppButtonKind.secondary,
-                onPressed: () => _openDirections(context, address),
+                onPressed: () => openVenueInMaps(context, name: dateDetail.venueName, address: address),
               ),
               const SizedBox(height: 8),
             ],
@@ -97,26 +95,6 @@ class BookingCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// Opens the maps app. Like the menu link, this doesn't ask canLaunchUrl first: it returns false
-  /// for https on Android 11+ even though the link would open (see [VenuePriceAndMenu]).
-  Future<void> _openDirections(BuildContext context, String address) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final query = '${dateDetail.venueName ?? ''} $address'.trim();
-    final url = defaultTargetPlatform == TargetPlatform.iOS
-        ? Uri.https('maps.apple.com', '/', {'q': query})
-        : Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
-
-    var opened = false;
-    try {
-      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
-    } on PlatformException {
-      opened = false;
-    }
-    if (!opened) {
-      messenger.showSnackBar(const SnackBar(content: Text(DatesCopy.bookingMapsFailed)));
-    }
   }
 
   Future<void> _addToCalendar(DateTime start, DateTime end) async {

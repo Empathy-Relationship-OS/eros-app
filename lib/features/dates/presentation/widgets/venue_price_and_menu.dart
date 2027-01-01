@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/venue_links.dart';
 
 /// A venue's price band and "See menu" link, shown under its name (RFC-005 §6.4, D-28)
 ///
@@ -47,7 +46,7 @@ class VenuePriceAndMenu extends StatelessWidget {
           ),
         if (url != null)
           TextButton(
-            onPressed: () => _openMenu(context, url),
+            onPressed: () => openVenueLink(context, url),
             style: TextButton.styleFrom(
               minimumSize: const Size(44, 44),
               padding: EdgeInsets.zero,
@@ -60,28 +59,5 @@ class VenuePriceAndMenu extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  /// Opens the menu in the external browser. Unlike the maps links, this doesn't ask
-  /// canLaunchUrl first: without a `<queries>` entry for https in AndroidManifest.xml, that
-  /// returns false on Android 11+ even though the browser would open.
-  Future<void> _openMenu(BuildContext context, String menuUrl) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final url = Uri.tryParse(menuUrl);
-
-    var opened = false;
-    if (url != null) {
-      try {
-        opened = await launchUrl(url, mode: LaunchMode.externalApplication);
-      } on PlatformException {
-        opened = false;
-      }
-    }
-
-    if (!opened) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text(DatesCopy.venueMenuOpenFailed)),
-      );
-    }
   }
 }

@@ -579,7 +579,11 @@ void main() {
   });
 
   group('dates list', () {
-    DateSummary summary(String state, {bool verificationRequired = false}) => DateSummary(
+    DateSummary summary(
+      String state, {
+      bool verificationRequired = false,
+      bool waitingForPartner = false,
+    }) => DateSummary(
           dateId: 7,
           matchId: 1007,
           partnerId: 'user2',
@@ -588,6 +592,7 @@ void main() {
           createdAt: DateTime.utc(2026, 10, 20),
           activityName: 'Dinner',
           verificationRequired: verificationRequired,
+          waitingForPartner: waitingForPartner,
         );
 
     Future<void> pumpCard(WidgetTester tester, DateSummary date) => tester.pumpWidget(MaterialApp(
@@ -604,6 +609,15 @@ void main() {
         await pumpCard(tester, summary(state, verificationRequired: true));
         expect(find.text(VerificationCopy.verifyToContinue), findsOneWidget, reason: state);
       }
+    });
+
+    testWidgets('someone who has done their part isn\'t asked to verify for it', (tester) async {
+      await pumpCard(
+        tester,
+        summary('awaitingDeposit', verificationRequired: true, waitingForPartner: true),
+      );
+      expect(find.text(VerificationCopy.verifyToContinue), findsNothing);
+      expect(find.text('Waiting for Sam to commit'), findsOneWidget);
     });
 
     testWidgets('otherwise the usual call to action', (tester) async {

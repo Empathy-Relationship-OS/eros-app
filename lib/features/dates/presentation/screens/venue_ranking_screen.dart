@@ -17,10 +17,10 @@ import 'package:eros_app/features/dates/presentation/widgets/deadline_countdown.
 import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_verification_wall.dart';
 import 'package:eros_app/features/dates/presentation/widgets/error_state_widget.dart';
+import 'package:eros_app/features/dates/presentation/widgets/venue_links.dart';
 import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_menu.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// UI-7: Venue ranking screen
 ///
@@ -349,7 +349,7 @@ class _VenueRankingScreenState extends ConsumerState<VenueRankingScreen> {
                   ),
                   const SizedBox(height: 8),
                   InkWell(
-                    onTap: () => _openMaps(venue.address),
+                    onTap: () => openVenueInMaps(context, name: venue.name, address: venue.address),
                     child: Text(
                       'Open in Maps',
                       style: textTheme.labelMedium?.copyWith(color: AppColors.primaryDeep),
@@ -576,20 +576,6 @@ class _VenueRankingScreenState extends ConsumerState<VenueRankingScreen> {
       return rankA.compareTo(rankB);
     });
     return orderedOptions;
-  }
-
-  Future<void> _openMaps(String address) async {
-    final encodedAddress = Uri.encodeComponent(address);
-    final url = Uri.parse('https://maps.apple.com/?q=$encodedAddress');
-
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open maps')),
-      );
-    }
   }
 }
 

@@ -253,7 +253,7 @@ void main() {
       expect(launcher.launches.single['url'], _menuUrl);
       expect(launcher.launches.single['useWebView'], isFalse);
       expect(launcher.launches.single['useSafariVC'], isFalse);
-      expect(find.text(DatesCopy.venueMenuOpenFailed), findsNothing);
+      expect(find.text(DatesCopy.venueLinkFailed), findsNothing);
     });
 
     testWidgets('keeps a tap target of at least 44 points', (tester) async {
@@ -297,7 +297,7 @@ void main() {
 
       await tapSeeMenu(tester);
 
-      expect(find.text(DatesCopy.venueMenuOpenFailed), findsOneWidget);
+      expect(find.text(DatesCopy.venueLinkFailed), findsOneWidget);
     });
 
     testWidgets('says so when no app can open it', (tester) async {
@@ -308,7 +308,7 @@ void main() {
 
       await tapSeeMenu(tester);
 
-      expect(find.text(DatesCopy.venueMenuOpenFailed), findsOneWidget);
+      expect(find.text(DatesCopy.venueLinkFailed), findsOneWidget);
     });
 
     testWidgets('says so when the URL is malformed', (tester) async {
@@ -327,7 +327,7 @@ void main() {
       await tapSeeMenu(tester);
 
       expect(launcher.launches, isEmpty);
-      expect(find.text(DatesCopy.venueMenuOpenFailed), findsOneWidget);
+      expect(find.text(DatesCopy.venueLinkFailed), findsOneWidget);
     });
   });
 
@@ -450,6 +450,85 @@ void main() {
 
       expect(find.text('£££'), findsOneWidget);
       expect(seeMenu(), findsNothing);
+    });
+  });
+
+  // These used to open Apple Maps on Android, and asked canLaunchUrl first, which can say no on
+  // Android 11+ to a link that would open.
+  group('map and website links', () {
+    const venue = VenuePublicInfo(
+      venueId: 1,
+      name: 'The Ivy',
+      address: '1 West St',
+      description: 'A classic',
+      dressCode: DressCode.smartCasual,
+      websiteUrl: 'https://theivy.example',
+      priceRange: PriceRange(value: 'PREMIUM', symbol: '£££'),
+    );
+
+    setUp(() => launcher = _FakeLauncher());
+
+    /// Tall enough that the sheet builds its last button.
+    Future<void> pumpSheet(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpVenueSheet(tester, venue);
+    }
+
+    Future<Uri> openedBy(WidgetTester tester, Finder link) async {
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      return Uri.parse(launcher.launches.single['url']! as String);
+    }
+
+    for (final (platform, host) in [
+      (TargetPlatform.iOS, 'maps.apple.com'),
+      (TargetPlatform.android, 'www.google.com'),
+    ]) {
+      final variant = TargetPlatformVariant.only(platform);
+
+      testWidgets('ranking: "Open in Maps" finds the venue in $host', (tester) async {
+        launcher.install(tester);
+        await _pumpRanking(tester, const [_ivy]);
+
+        final url = await openedBy(tester, find.text('Open in Maps'));
+        expect(url.host, host);
+        expect(url.queryParameters.values, contains('The Ivy 1 West St'));
+      }, variant: variant);
+
+      for (final link in ['1 West St', 'Get Directions']) {
+        testWidgets('venue sheet: "$link" finds the venue in $host', (tester) async {
+          launcher.install(tester);
+          await pumpSheet(tester);
+
+          final url = await openedBy(tester, find.text(link));
+          expect(url.host, host);
+          expect(url.queryParameters.values, contains('The Ivy 1 West St'));
+        }, variant: variant);
+      }
+    }
+
+    testWidgets('venue sheet: "Website" opens the site', (tester) async {
+      launcher.install(tester);
+      await pumpSheet(tester);
+
+      expect(
+        (await openedBy(tester, find.text('Website'))).toString(),
+        'https://theivy.example',
+      );
+    });
+
+    testWidgets('says so when maps can\'t open', (tester) async {
+      launcher
+        ..launchResult = false
+        ..install(tester);
+      await _pumpRanking(tester, const [_ivy]);
+
+      await tester.tap(find.text('Open in Maps'));
+      await tester.pumpAndSettle();
+      expect(find.text(DatesCopy.bookingMapsFailed), findsOneWidget);
     });
   });
 }

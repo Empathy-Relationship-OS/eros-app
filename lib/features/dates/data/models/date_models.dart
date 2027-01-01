@@ -209,6 +209,9 @@ class DateSummary {
   /// describes the partner.
   final bool verificationRequired;
 
+  /// The viewer has done their part of this step and it's the partner's turn.
+  final bool waitingForPartner;
+
   const DateSummary({
     required this.dateId,
     required this.matchId,
@@ -222,6 +225,7 @@ class DateSummary {
     this.venueAddress,
     required this.activityName,
     this.verificationRequired = false,
+    this.waitingForPartner = false,
   });
 
   factory DateSummary.fromJson(Map<String, dynamic> json) => DateSummary(
@@ -238,6 +242,8 @@ class DateSummary {
         activityName: json['activityName'] as String,
         // On every row of `GET /dates` once the backend has VF-B5.
         verificationRequired: json['verificationRequired'] as bool? ?? false,
+        // Absent on an older backend: the card asks for the step, as it always did.
+        waitingForPartner: json['waitingForPartner'] as bool? ?? false,
       );
 }
 

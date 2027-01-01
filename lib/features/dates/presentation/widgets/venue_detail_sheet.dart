@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:eros_app/core/theme/app_colors.dart';
 import 'package:eros_app/core/theme/app_radius.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
+import 'package:eros_app/features/dates/presentation/widgets/venue_links.dart';
 import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_menu.dart';
 import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
@@ -211,7 +211,7 @@ class _VenueDetailSheetState extends ConsumerState<VenueDetailSheet> {
 
               // Address (tappable)
               InkWell(
-                onTap: () => _openMaps(venue.address),
+                onTap: () => openVenueInMaps(context, name: venue.name, address: venue.address),
                 borderRadius: BorderRadius.circular(AppRadius.input),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
@@ -274,7 +274,7 @@ class _VenueDetailSheetState extends ConsumerState<VenueDetailSheet> {
               AppButton(
                 label: 'Get Directions',
                 icon: Icons.directions,
-                onPressed: () => _openMaps(venue.address),
+                onPressed: () => openVenueInMaps(context, name: venue.name, address: venue.address),
               ),
 
               // Bottom safe area padding
@@ -355,7 +355,7 @@ class _VenueDetailSheetState extends ConsumerState<VenueDetailSheet> {
     required String url,
   }) {
     return InkWell(
-      onTap: () => _openUrl(url),
+      onTap: () => openVenueLink(context, url),
       borderRadius: BorderRadius.circular(AppRadius.input),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
@@ -382,32 +382,5 @@ class _VenueDetailSheetState extends ConsumerState<VenueDetailSheet> {
         ),
       ),
     );
-  }
-
-  Future<void> _openMaps(String address) async {
-    final encodedAddress = Uri.encodeComponent(address);
-    final url = Uri.parse('https://maps.apple.com/?q=$encodedAddress');
-
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open maps')),
-      );
-    }
-  }
-
-  Future<void> _openUrl(String urlString) async {
-    final url = Uri.parse(urlString);
-
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open link')),
-      );
-    }
   }
 }
