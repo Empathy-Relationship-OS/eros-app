@@ -90,7 +90,7 @@ class WalletCopy {
   /// The line beside the checkbox on the package screen.
   static const String acceptTerms = 'I accept the terms and conditions. $refundRule';
 
-  /// "You can save up to 36% by buying tokens in a pack.", from the packages' own prices.
+  /// "You can save up to 7% by buying tokens in a pack.", from the packages' own prices.
   static String get packSaving =>
       'You can save up to ${TokenPackageType.bestSavingPercent}% by buying tokens in a pack.';
 

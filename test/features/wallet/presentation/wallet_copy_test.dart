@@ -12,12 +12,11 @@ void main() {
       expect(TokenPackageType.starter.savingPercent, 0);
       expect(TokenPackageType.popular.savingPercent, 5);
       expect(TokenPackageType.premium.savingPercent, 7);
-      expect(TokenPackageType.mega.savingPercent, 36);
     });
 
     test('the best saving is the biggest package saving', () {
-      expect(TokenPackageType.bestSavingPercent, TokenPackageType.mega.savingPercent);
-      expect(WalletCopy.packSaving, contains('36%'));
+      expect(TokenPackageType.bestSavingPercent, TokenPackageType.premium.savingPercent);
+      expect(WalletCopy.packSaving, contains('7%'));
     });
   });
 

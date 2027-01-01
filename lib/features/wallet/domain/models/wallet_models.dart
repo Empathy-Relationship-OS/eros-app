@@ -18,8 +18,7 @@ String formatMoney(double amount, String? currency) {
 enum TokenPackageType {
   starter,
   popular,
-  premium,
-  mega;
+  premium;
 
   /// Number of tokens in this package
   int get tokens {
@@ -30,8 +29,6 @@ enum TokenPackageType {
         return 3;
       case TokenPackageType.premium:
         return 5;
-      case TokenPackageType.mega:
-        return 10;
     }
   }
 
@@ -45,8 +42,6 @@ enum TokenPackageType {
         return 2000; // £20.00 / $20.00
       case TokenPackageType.premium:
         return 3250; // £32.50 / $32.50
-      case TokenPackageType.mega:
-        return 4500; // £45.00 / $45.00
     }
   }
 
@@ -65,8 +60,6 @@ enum TokenPackageType {
         return 'Popular';
       case TokenPackageType.premium:
         return 'Premium';
-      case TokenPackageType.mega:
-        return 'Mega';
     }
   }
 

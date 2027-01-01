@@ -269,12 +269,6 @@
                     <td>£32.50</td>
                     <td>£6.50</td>
                 </tr>
-                <tr>
-                    <td><strong>MEGA</strong></td>
-                    <td>10 tokens</td>
-                    <td>£45.00</td>
-                    <td>£4.50</td>
-                </tr>
             </tbody>
         </table>
 
@@ -295,7 +289,7 @@
 
         <h3>Request Payload</h3>
         <pre><code>{
-  "packageType": "STARTER" | "POPULAR" | "PREMIUM" | "MEGA",
+  "packageType": "STARTER" | "POPULAR" | "PREMIUM",
   "paymentMethodId": "pm_xxxxxxxxxxxxx",  // From Stripe Elements
   "idempotencyKey": "uuid-v4-string",     // Client-generated
   "acceptedTerms": true                    // Must be true
@@ -402,7 +396,6 @@ class _TokenPurchaseScreenState extends State&lt;TokenPurchaseScreen&gt; {
     {'type': 'STARTER', 'tokens': 1, 'price': 7.00},
     {'type': 'POPULAR', 'tokens': 3, 'price': 20.00},
     {'type': 'PREMIUM', 'tokens': 5, 'price': 32.50},
-    {'type': 'MEGA', 'tokens': 10, 'price': 45.00},
   ];
 
   Future&lt;void&gt; handlePurchase() async {

@@ -288,6 +288,19 @@ void main() {
       expect(find.textContaining('\$'), findsNothing);
     });
 
+    testWidgets('three packs are on sale, and the one that saves most is the best value',
+        (WidgetTester tester) async {
+      await pumpPackages(tester, 'GBP');
+
+      for (final name in ['Starter', 'Popular', 'Premium']) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      expect(find.text('10 tokens'), findsNothing);
+      final premiumTitle = find.ancestor(of: find.text('Premium'), matching: find.byType(Wrap));
+      expect(find.text('BEST VALUE'), findsOneWidget);
+      expect(find.descendant(of: premiumTitle, matching: find.text('BEST VALUE')), findsOneWidget);
+    });
+
     testWidgets('before the balance loads, prices show in pounds', (WidgetTester tester) async {
       await pumpPackages(tester, null);
 
@@ -304,7 +317,7 @@ void main() {
             purchaseProvider.overrideWith(
               (ref) => _MockPurchaseNotifier(
                 initialState: const PurchaseState(
-                  selectedPackage: TokenPackageType.mega,
+                  selectedPackage: TokenPackageType.premium,
                   acceptedTerms: true,
                   step: PurchaseFlowStep.enterPayment,
                 ),
@@ -317,7 +330,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('\$45.00'), findsOneWidget);
+      expect(find.text('\$32.50'), findsOneWidget);
       expect(find.textContaining('£'), findsNothing);
     });
   });
