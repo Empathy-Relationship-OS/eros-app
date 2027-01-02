@@ -319,6 +319,12 @@ void main() {
       expect(find.textContaining('How was your date with'), findsNothing);
     });
 
+    testWidgets('History has the latest first, like the stack', (tester) async {
+      await pump(tester, [jo, alex, sam], home: const DateHistoryScreen());
+      expect(top(tester, 'Sam'), lessThan(top(tester, 'Alex')));
+      expect(top(tester, 'Alex'), lessThan(top(tester, 'Jo')));
+    });
+
     testWidgets('History marks each one until it\'s reviewed, after the week too', (tester) async {
       await pump(
         tester,

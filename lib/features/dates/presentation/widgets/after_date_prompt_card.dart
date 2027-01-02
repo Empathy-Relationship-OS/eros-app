@@ -38,7 +38,7 @@ class AfterDatePromptCard extends ConsumerWidget {
               right: 12.0 * depth,
               top: 12,
               bottom: _peek * (behind - depth),
-              child: const _CardEdge(),
+              child: _CardEdge(depth: depth),
             ),
           Padding(
             padding: EdgeInsets.only(bottom: _peek * behind),
@@ -63,16 +63,17 @@ class AfterDatePromptCard extends ConsumerWidget {
   }
 }
 
-/// The edge of a card further down the stack.
+/// The edge of a card further down the stack, darker the further back it is.
 class _CardEdge extends StatelessWidget {
-  const _CardEdge();
+  final int depth;
+
+  const _CardEdge({required this.depth});
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: Color.alphaBlend(AppColors.primaryDeep.withValues(alpha: 0.15 * depth), AppColors.primaryTint),
           borderRadius: BorderRadius.circular(AppRadius.input),
-          border: Border.all(color: AppColors.primaryDeep.withValues(alpha: 0.25)),
         ),
       );
 }

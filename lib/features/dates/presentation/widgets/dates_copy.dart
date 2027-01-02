@@ -455,7 +455,7 @@ class DatesCopy {
 
   /// [waiting] is how many more dates are in the stack behind this one.
   static String afterDatePromptBody({required int waiting}) =>
-      'Share your number, or leave a review.${waiting == 0 ? '' : ' $waiting more after this.'}';
+      waiting == 0 ? 'Share your number, or leave a review.' : 'Share your number or review it. $waiting more to go.';
 
   static const String afterDatePromptClose = 'Close';
 

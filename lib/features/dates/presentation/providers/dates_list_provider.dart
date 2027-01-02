@@ -76,10 +76,13 @@ class DatesListNotifier extends StateNotifier<DatesListState> {
         return;
       }
 
-      // Sort by scheduledStart (nulls last), then by createdAt descending
+      // By scheduledStart (nulls last), then the newest created. Soonest first for dates to come, and
+      // latest first in History.
+      final latestFirst = _filter == DateListFilter.past || _filter == DateListFilter.cancelled;
       dates.sort((a, b) {
         if (a.scheduledStart != null && b.scheduledStart != null) {
-          return a.scheduledStart!.compareTo(b.scheduledStart!);
+          final order = a.scheduledStart!.compareTo(b.scheduledStart!);
+          return latestFirst ? -order : order;
         } else if (a.scheduledStart != null) {
           return -1; // a comes first
         } else if (b.scheduledStart != null) {
