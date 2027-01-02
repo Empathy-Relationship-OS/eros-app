@@ -159,6 +159,9 @@ class _DatesEndpoints {
   /// GET /dates/{dateId}/venue-details - Get venue public info
   String getVenueDetails(String dateId) => '/dates/$dateId/venue-details';
 
+  /// GET, POST, DELETE /dates/{dateId}/contact - The phone numbers shared after a date
+  String contact(String dateId) => '/dates/$dateId/contact';
+
   /// GET, POST /dates/{dateId}/review - The viewer's review of a finished date
   String review(String dateId) => '/dates/$dateId/review';
 

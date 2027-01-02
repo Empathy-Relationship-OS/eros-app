@@ -91,6 +91,7 @@ class _DateReviewSheetState extends ConsumerState<DateReviewSheet> {
         note,
         name: 'Your note',
         maxLength: UserTextLimits.venueNote,
+        multiline: true,
       );
       if (noteError != null) {
         setState(() => _error = noteError);
@@ -109,16 +110,18 @@ class _DateReviewSheetState extends ConsumerState<DateReviewSheet> {
       _sending = true;
       _error = null;
     });
+    // The sheet can be closed while this is sent, and the date still has to show the answer.
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      final saved = await ref.read(datesRepositoryProvider).submitReview(widget.dateId, outcome, venue: rating);
+      final saved = await container.read(datesRepositoryProvider).submitReview(widget.dateId, outcome, venue: rating);
+      container.invalidate(dateReviewProvider(widget.dateId));
       if (!mounted) return;
-      ref.invalidate(dateReviewProvider(widget.dateId));
       setState(() => _saved = saved);
     } on ConflictException {
       // Already reviewed on another phone, or too long ago. The date screen shows which.
+      container.invalidate(dateReviewProvider(widget.dateId));
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
-      ref.invalidate(dateReviewProvider(widget.dateId));
       Navigator.of(context).pop();
       messenger.showSnackBar(const SnackBar(content: Text(DatesCopy.reviewClosed)));
     } on ApiException {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/models/date_review.dart';
 import 'package:eros_app/features/dates/presentation/screens/date_detail_screen.dart';
@@ -46,6 +48,7 @@ void main() {
       ),
       'venueName': venueName,
     })
+      ..responses['GET /dates/7/contact'] = const NotFoundException('no route')
       ..responses['GET $_reviewPath'] = review ?? _review(canReview: true)
       ..responses['POST $_reviewPath/google-opened'] = <String, dynamic>{};
     await pumpWall(tester, api, const DateDetailScreen(dateId: '7'));
@@ -53,6 +56,7 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text).last);
+    await tester.pump();
     await tester.tap(find.text(text).last);
     await tester.pumpAndSettle();
   }
@@ -78,7 +82,7 @@ void main() {
   testWidgets('asks how the date was, and never says you met', (tester) async {
     await pumpFinished(tester);
 
-    expect(find.text(DatesCopy.reviewHeading), findsOneWidget);
+    expect(find.text(DatesCopy.reviewTitle), findsOneWidget);
     expect(find.text(DatesCopy.reviewStart), findsOneWidget);
     expect(find.textContaining('You met'), findsNothing);
   });
@@ -189,16 +193,46 @@ void main() {
     expect(find.text(DatesCopy.reviewOnGoogle), findsOneWidget);
   });
 
+  testWidgets('closing the sheet while it sends still shows the saved review on the date', (tester) async {
+    await pumpFinished(tester);
+    await answer(tester, DateOutcome.met);
+    final saved = _review(outcome: 'MET', google: _google);
+    api.gate = Completer<void>();
+    api.responses['POST $_reviewPath'] = saved;
+    await tester.ensureVisible(find.text(DatesCopy.reviewSkipVenue));
+    await tester.tap(find.text(DatesCopy.reviewSkipVenue));
+    await tester.pump();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump(const Duration(seconds: 1));
+
+    api.responses['GET $_reviewPath'] = saved;
+    api.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(DatesCopy.reviewOnGoogle), findsOneWidget);
+    expect(find.text(DatesCopy.reviewStart), findsNothing);
+  });
+
+  testWidgets('a note is measured as it is sent, blank lines included', (tester) async {
+    await pumpFinished(tester);
+    await answer(tester, DateOutcome.met);
+    await rateVenue(tester);
+    // 257 code points with the blank line, 256 without it.
+    await tester.enterText(find.byType(TextField), '${'👨‍👩‍👧‍👦' * 36}\na\n\nb');
+    await tapText(tester, DatesCopy.reviewSend);
+    expect(api.sent('POST', _reviewPath), isEmpty);
+  });
+
   testWidgets('no review is offered after reporting the date', (tester) async {
     await pumpFinished(tester, youReported: true);
-    expect(find.text(DatesCopy.completedHeading), findsOneWidget);
+    expect(find.text(DatesCopy.terminalBackButton), findsOneWidget);
+    expect(find.text(DatesCopy.afterDateTitle), findsNothing);
     expect(find.text(DatesCopy.reviewStart), findsNothing);
     expect(api.sent('GET', _reviewPath), isEmpty);
   });
 
   testWidgets('a server without reviews shows a finished date as before', (tester) async {
     await pumpFinished(tester, review: const NotFoundException('no route'));
-    expect(find.text(DatesCopy.completedHeading), findsOneWidget);
+    expect(find.text(DatesCopy.afterDateTitle), findsNothing);
     expect(find.text(DatesCopy.terminalBackButton), findsOneWidget);
     expect(find.text(DatesCopy.reviewStart), findsNothing);
   });

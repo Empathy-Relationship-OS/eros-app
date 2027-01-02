@@ -3,6 +3,7 @@ import 'package:eros_app/core/network/api_client.dart';
 import 'package:eros_app/core/network/api_endpoints.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/features/dates/data/models/contact_share.dart';
 import 'package:eros_app/features/dates/data/models/date_review.dart';
 
 /// Repository for date-related API operations
@@ -333,6 +334,42 @@ class DatesRepository {
       return venueInfo;
     } on ApiException catch (e) {
       _logger.e('🚨 Failed to get venue details', error: e);
+      rethrow;
+    }
+  }
+
+  /// The phone numbers the two people chose to share after a date. Never log them.
+  Future<ContactShare> getContactShare(String dateId) async {
+    try {
+      final response = await _apiClient.get<Map<String, dynamic>>(ApiEndpoints.dates.contact(dateId));
+      return ContactShare.fromJson(response);
+    } on ApiException catch (e) {
+      _logger.e('🚨 Failed to get shared numbers', error: e);
+      rethrow;
+    }
+  }
+
+  /// Share [e164], the number the viewer was shown and confirmed, with their date.
+  ///
+  /// Throws [ConflictException] if it isn't their saved number, or this date's can't be shared (409).
+  Future<void> shareNumber(String dateId, String e164) async {
+    try {
+      await _apiClient.post<Map<String, dynamic>>(
+        ApiEndpoints.dates.contact(dateId),
+        data: {'phoneNumber': e164},
+      );
+    } on ApiException catch (e) {
+      _logger.e('🚨 Failed to share number', error: e);
+      rethrow;
+    }
+  }
+
+  /// Stop sharing the viewer's number. Their date isn't told.
+  Future<void> stopSharingNumber(String dateId) async {
+    try {
+      await _apiClient.delete<Map<String, dynamic>>(ApiEndpoints.dates.contact(dateId));
+    } on ApiException catch (e) {
+      _logger.e('🚨 Failed to stop sharing number', error: e);
       rethrow;
     }
   }

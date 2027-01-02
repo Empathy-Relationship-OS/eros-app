@@ -448,8 +448,49 @@ class DatesCopy {
   static const String terminalBackButton = 'Back to dates';
 
   // ====================
-  // REVIEW AFTER A DATE
+  // AFTER A DATE
   // ====================
+
+  static String afterDatePromptTitle(String partnerName) => 'How was your date with $partnerName?';
+  static const String afterDatePromptBody = 'Share your number, or leave a review.';
+  static const String afterDatePromptClose = 'Close';
+
+  static const String afterDateTitle = 'After your date';
+
+  static const String shareTitle = 'Share your number';
+
+  static String shareBody(String partnerName) =>
+      'If it went well, give $partnerName your number. It\'s up to you, and only $partnerName will see it.';
+
+  static String shareBackBody(String partnerName) =>
+      '$partnerName can\'t see yours unless you share it too. It\'s up to you.';
+
+  static const String shareStart = 'Share my number';
+  static String shareTheirs(String partnerName) => '$partnerName\'s number';
+  static const String shareCopy = 'Copy number';
+  static const String shareCopied = 'Number copied';
+  static String shareSaveBy(String day) => 'Save it. It\'s only shown here until $day.';
+  static String shareMine(String partnerName) => '$partnerName can see your number:';
+  static const String shareStop = 'Stop sharing';
+  static const String shareStopFailed = 'We couldn\'t stop sharing your number. Please try again.';
+
+  static String shareConfirmTitle(String partnerName) => 'Share your number with $partnerName?';
+  static const String shareConfirmCheck = 'Is this right?';
+
+  static String shareConfirmBody(String partnerName) =>
+      '$partnerName will see it straight away. You can stop sharing later, but $partnerName may have saved it by then.';
+
+  static const String shareConfirm = 'Yes, share it';
+  static const String shareChangeNumber = 'Change number';
+  static const String shareNotNow = 'Not now';
+  static const String shareFailed = 'We couldn\'t share your number. Please try again.';
+
+  static const String reviewTitle = 'Review your date';
+
+  static String reviewGoogleTitle(String? venueName) => 'Review ${venueName ?? 'the venue'} on Google';
+
+  static const String reviewGoogleBody =
+      'Leave an honest review. It\'s public, under your Google name.';
 
   static const String reviewHeading = 'How was your date?';
 
