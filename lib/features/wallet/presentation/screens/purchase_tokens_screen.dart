@@ -199,7 +199,7 @@ class _PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isBestValue = package == TokenPackageType.mega;
+    final isBestValue = package.savingPercent == TokenPackageType.bestSavingPercent;
     final textTheme = Theme.of(context).textTheme;
 
     return Semantics(

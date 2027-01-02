@@ -68,7 +68,9 @@ void main() {
   group('what a purchase was', () {
     test('its package comes from its token count', () {
       expect(transaction(amount: 1).package, TokenPackageType.starter);
-      expect(transaction(amount: 10).package, TokenPackageType.mega);
+      expect(transaction(amount: 5).package, TokenPackageType.premium);
+      // The 10-token pack isn't sold any more, but people may have bought one.
+      expect(transaction(amount: 10).package, isNull);
       expect(transaction(amount: 4).package, isNull);
       expect(transaction(type: TransactionType.adjustment).package, isNull);
     });
