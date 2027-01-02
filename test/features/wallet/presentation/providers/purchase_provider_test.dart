@@ -101,7 +101,7 @@ void main() {
 
       await notifier.executePurchase(usePlatformPay: true);
 
-      expect(stripe.sheet, (2000, 'USD'));
+      expect(stripe.sheet, (2850, 'USD'));
       expect(wallet.paymentMethodIds, ['pm_wallet']);
       expect(stripe.confirmedWith, ['pm_wallet']);
       expect(notifier.state.step, PurchaseFlowStep.completed);
@@ -290,7 +290,7 @@ class _RecordingWalletRepository extends _UnusedWalletRepository {
     return PurchaseResponse(
       clientSecret: 'pi_1_secret_2',
       paymentIntentId: 'pi_1',
-      amount: packageType.priceInMinorUnits.toDouble(),
+      amount: packageType.priceInMinorUnits('GBP').toDouble(),
       currency: 'gbp',
       tokenAmount: packageType.tokens.toDouble(),
       status: 'requires_confirmation',

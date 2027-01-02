@@ -32,24 +32,27 @@ enum TokenPackageType {
     }
   }
 
-  /// Price in the smallest unit of the wallet's currency: pence for GBP, cents for USD. A US pack
-  /// costs the same number of dollars as its UK pack costs in pounds (backend `TokenPackage`).
-  int get priceInMinorUnits {
+  /// Price in the smallest unit of [currency], the wallet's currency code: cents for USD, pence for
+  /// anything else, as a wallet whose currency isn't known yet shows pounds. Each currency has its
+  /// own price, never a converted one. The backend charges its own copy (`TokenPackage`): change
+  /// both together, or people are shown one price and charged another.
+  int priceInMinorUnits(String? currency) {
+    final inDollars = currency?.toUpperCase() == 'USD';
     switch (this) {
       case TokenPackageType.starter:
-        return 700; // £7.00 / $7.00
+        return inDollars ? 1000 : 700; // $10.00, £7.00
       case TokenPackageType.popular:
-        return 2000; // £20.00 / $20.00
+        return inDollars ? 2850 : 2000; // $28.50, £20.00
       case TokenPackageType.premium:
-        return 3250; // £32.50 / $32.50
+        return inDollars ? 4650 : 3250; // $46.50, £32.50
     }
   }
 
-  /// Price in whole units of the wallet's currency (pounds or dollars).
-  double get price => priceInMinorUnits / 100;
+  /// Price in whole units of [currency] (pounds or dollars).
+  double price(String? currency) => priceInMinorUnits(currency) / 100;
 
-  /// Price per token, in whole units of the wallet's currency.
-  double get pricePerToken => price / tokens;
+  /// Price per token, in whole units of [currency].
+  double pricePerToken(String? currency) => price(currency) / tokens;
 
   /// Display name
   String get displayName {
@@ -63,21 +66,23 @@ enum TokenPackageType {
     }
   }
 
-  /// The price in [currency], the wallet's currency code ("£20.00", "$20.00").
-  String formattedPriceIn(String? currency) => formatMoney(price, currency);
+  /// The price in [currency], the wallet's currency code ("£20.00", "$28.50").
+  String formattedPriceIn(String? currency) => formatMoney(price(currency), currency);
 
-  /// The price per token in [currency] ("£6.67", "$6.67").
-  String formattedPricePerTokenIn(String? currency) => formatMoney(pricePerToken, currency);
+  /// The price per token in [currency] ("£6.67", "$9.50").
+  String formattedPricePerTokenIn(String? currency) =>
+      formatMoney(pricePerToken(currency), currency);
 
-  /// What this package saves against buying its tokens one at a time, as a whole percent.
-  int get savingPercent {
-    final single = TokenPackageType.starter.pricePerToken;
-    return ((single - pricePerToken) / single * 100).round();
+  /// What this package saves against buying its tokens one at a time in [currency], as a
+  /// whole percent.
+  int savingPercent(String? currency) {
+    final single = TokenPackageType.starter.pricePerToken(currency);
+    return ((single - pricePerToken(currency)) / single * 100).round();
   }
 
-  /// The biggest saving any package gives, as a whole percent.
-  static int get bestSavingPercent =>
-      values.map((package) => package.savingPercent).reduce((a, b) => a > b ? a : b);
+  /// The biggest saving any package gives in [currency], as a whole percent.
+  static int bestSavingPercent(String? currency) =>
+      values.map((package) => package.savingPercent(currency)).reduce((a, b) => a > b ? a : b);
 
   /// JSON value for API
   String get apiValue => name.toUpperCase();

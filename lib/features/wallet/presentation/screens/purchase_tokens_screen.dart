@@ -199,7 +199,7 @@ class _PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isBestValue = package.savingPercent == TokenPackageType.bestSavingPercent;
+    final isBestValue = package.savingPercent(currency) == TokenPackageType.bestSavingPercent(currency);
     final textTheme = Theme.of(context).textTheme;
 
     return Semantics(
@@ -294,7 +294,7 @@ class _PackageCard extends StatelessWidget {
     );
   }
 
-  String _getSavingsText(TokenPackageType package) => 'Save ${package.savingPercent}%';
+  String _getSavingsText(TokenPackageType package) => 'Save ${package.savingPercent(currency)}%';
 }
 
 /// "BEST VALUE", beside the package's name. It's a coral fill, so its text is ink.
