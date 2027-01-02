@@ -24,6 +24,7 @@ import 'package:eros_app/features/dates/presentation/widgets/cancel_date_dialog.
 import 'package:eros_app/features/dates/presentation/widgets/terminal_panel.dart';
 import 'package:eros_app/features/dates/presentation/widgets/error_state_widget.dart';
 import 'package:eros_app/features/dates/presentation/widgets/venue_price_and_menu.dart';
+import 'package:eros_app/features/dates/presentation/widgets/after_date_section.dart';
 import 'package:eros_app/features/dates/presentation/widgets/booking_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/date_formats.dart';
 import 'package:eros_app/features/dates/presentation/widgets/presence_panel.dart';
@@ -149,6 +150,18 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: BookingCard(dateDetail: dateDetail),
+                ),
+              ),
+
+            // Sharing numbers, the review and the Google review. Not for someone who reported it.
+            if (dateDetail.state == DateState.completed &&
+                !dateDetail.youReported &&
+                !dateDetail.yourRefundUnderReview)
+              SliverToBoxAdapter(
+                child: AfterDateSection(
+                  dateId: widget.dateId,
+                  partnerName: dateDetail.partnerName,
+                  venueName: dateDetail.venueName,
                 ),
               ),
 
@@ -429,6 +442,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   static double _panelHeight(DateState state) => switch (state) {
         DateState.awaitingPresenceConfirmation => 260,
         DateState.awaitingAvailability => 200,
+        DateState.completed => 100,
         _ => 120,
       };
 

@@ -1,3 +1,5 @@
+import 'package:eros_app/core/constants/support_contact.dart';
+import 'package:eros_app/features/dates/data/models/date_review.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 
 /// Centralized copy for all date-related UI strings
@@ -430,9 +432,8 @@ class DatesCopy {
   // TERMINAL PANELS (UI-10)
   // ====================
 
-  static const String completedHeading = 'You met!';
-
-  static const String completedBody = 'We hope it went well.';
+  /// A date finishes when its time is over, whoever came, so this never says they met.
+  static const String completedHeading = 'Your date has finished';
 
   static const String cancelledHeading = 'This date was cancelled';
 
@@ -445,6 +446,114 @@ class DatesCopy {
       'This can happen when times don\'t overlap, a deadline passes, or no venue was available. Don\'t worry, any deposit has been fully refunded.';
 
   static const String terminalBackButton = 'Back to dates';
+
+  // ====================
+  // AFTER A DATE
+  // ====================
+
+  static String afterDatePromptTitle(String partnerName) => 'How was your date with $partnerName?';
+
+  /// [waiting] is how many more dates are in the stack behind this one.
+  static String afterDatePromptBody({required int waiting}) =>
+      waiting == 0 ? 'Share your number, or leave a review.' : 'Share your number or review it. $waiting more to go.';
+
+  static const String afterDatePromptClose = 'Close';
+
+  static const String afterDateTitle = 'After your date';
+
+  static const String shareTitle = 'Share your number';
+
+  static String shareBody(String partnerName) =>
+      'If it went well, give $partnerName your number. It\'s up to you, and only $partnerName will see it.';
+
+  static String shareBackBody(String partnerName) =>
+      '$partnerName can\'t see yours unless you share it too. It\'s up to you.';
+
+  static const String shareStart = 'Share my number';
+  static String shareTheirs(String partnerName) => '$partnerName\'s number';
+  static const String shareCopy = 'Copy number';
+  static const String shareCopied = 'Number copied';
+  static String shareSaveBy(String day) => 'Save it. It\'s only shown here until $day.';
+  static String shareMine(String partnerName) => '$partnerName can see your number:';
+  static const String shareStop = 'Stop sharing';
+  static const String shareStopFailed = 'We couldn\'t stop sharing your number. Please try again.';
+
+  static String shareConfirmTitle(String partnerName) => 'Share your number with $partnerName?';
+  static const String shareConfirmCheck = 'Is this right?';
+
+  static String shareConfirmBody(String partnerName) =>
+      '$partnerName will see it straight away. You can stop sharing later, but $partnerName may have saved it by then.';
+
+  static const String shareConfirm = 'Yes, share it';
+  static const String shareChangeNumber = 'Change number';
+  static const String shareNotNow = 'Not now';
+  static const String shareFailed = 'We couldn\'t share your number. Please try again.';
+
+  static const String reviewTitle = 'Review your date';
+
+  static String reviewGoogleTitle(String? venueName) => 'Review ${venueName ?? 'the venue'} on Google';
+
+  static const String reviewGoogleBody =
+      'Leave an honest review. It\'s public, under your Google name.';
+
+  static const String reviewHeading = 'How was your date?';
+
+  static const String reviewPrompt = 'Tell us if you met, and how the venue was.';
+
+  static const String reviewStart = 'Leave a review';
+
+  static String reviewPrivate(String partnerName) => '$partnerName won\'t see your answers.';
+
+  static const String reviewOutcomeQuestion = 'Did you both make it?';
+
+  static String reviewOutcome(DateOutcome outcome, String partnerName) => switch (outcome) {
+        DateOutcome.met => 'Yes, we met',
+        DateOutcome.partnerNoShow => '$partnerName didn\'t come',
+        DateOutcome.didNotGo => 'I didn\'t go',
+      };
+
+  static String reviewVenueQuestion(String venueName) => 'How was $venueName?';
+
+  static const String reviewOverall = 'Overall';
+  static const String reviewAtmosphere = 'Atmosphere';
+  static const String reviewValue = 'Value';
+  static const String reviewGoAgain = 'Would you go again?';
+  static const String reviewYes = 'Yes';
+  static const String reviewNo = 'No';
+  static const String reviewNoteHint = 'Anything else about the venue? (optional)';
+
+  static const String reviewNotePrivacy =
+      'Our team reads this. We may share it with the venue, without your name.';
+
+  static const String reviewSend = 'Send';
+  static const String reviewSkipVenue = 'Skip rating the venue';
+  static const String reviewDone = 'Done';
+  static const String reviewOnGoogle = 'Review on Google';
+
+  static const String reviewChooseOutcome = 'Choose what happened first.';
+  static const String reviewVenueIncomplete = 'Rate everything about the venue, or skip it.';
+  static const String reviewFailed = 'We couldn\'t send your review. Please try again.';
+  static const String reviewClosed = 'This date can\'t be reviewed any more.';
+
+  /// What a saved review is answered with, in the sheet and afterwards on the date.
+  ///
+  /// The Google line asks for an honest review, and is the same whatever they rated the venue. The
+  /// no-show line promises nothing about the deposit: the team looks into each one.
+  static ({String heading, String? body}) reviewThanks(DateReview review, {required String? venueName}) =>
+      switch (review.outcome) {
+        DateOutcome.partnerNoShow => (
+            heading: 'We\'re sorry that happened',
+            body: 'Our team will look into it. For anything about your deposit, email '
+                '${SupportContact.email}.',
+          ),
+        DateOutcome.met when review.googleReviewUrl != null => (
+            heading: 'Thanks for your review',
+            body: 'You can also leave ${venueName ?? 'the venue'} an honest review on Google. '
+                'It\'s public, under your Google name.',
+          ),
+        DateOutcome.met => (heading: 'Thanks for your review', body: null),
+        DateOutcome.didNotGo || null => (heading: 'Thanks for telling us', body: null),
+      };
 
   // ====================
   // MATCH HANDOFF (UI-11)

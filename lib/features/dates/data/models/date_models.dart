@@ -212,6 +212,9 @@ class DateSummary {
   /// The viewer has done their part of this step and it's the partner's turn.
   final bool waitingForPartner;
 
+  /// A finished date waiting for the viewer's review. Says nothing about the partner's.
+  final bool canReview;
+
   const DateSummary({
     required this.dateId,
     required this.matchId,
@@ -226,6 +229,7 @@ class DateSummary {
     required this.activityName,
     this.verificationRequired = false,
     this.waitingForPartner = false,
+    this.canReview = false,
   });
 
   factory DateSummary.fromJson(Map<String, dynamic> json) => DateSummary(
@@ -244,6 +248,8 @@ class DateSummary {
         verificationRequired: json['verificationRequired'] as bool? ?? false,
         // Absent on an older backend: the card asks for the step, as it always did.
         waitingForPartner: json['waitingForPartner'] as bool? ?? false,
+        // Absent on an older backend, which has no reviews.
+        canReview: json['canReview'] as bool? ?? false,
       );
 }
 

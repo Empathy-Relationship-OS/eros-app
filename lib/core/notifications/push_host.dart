@@ -9,6 +9,7 @@ import 'package:eros_app/core/notifications/notification_router.dart';
 import 'package:eros_app/core/notifications/push_banner.dart';
 import 'package:eros_app/core/notifications/push_service.dart';
 import 'package:eros_app/features/auth/presentation/providers/auth_state_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/contact_share_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_detail_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
 import 'package:eros_app/features/legal/presentation/providers/safety_notice_controller.dart';
@@ -179,6 +180,7 @@ class _PushHostState extends ConsumerState<PushHost> {
     if (!mounted || dateId == null || !PushType.isDate(message.type)) return;
     final detail = dateDetailProvider(dateId);
     if (ref.exists(detail)) unawaited(ref.read(detail.notifier).refresh());
+    ref.invalidate(contactShareProvider(dateId)); // "Sam shared their number with you"
     if (ref.exists(activeDatesProvider)) unawaited(ref.read(activeDatesProvider.notifier).refresh());
   }
 

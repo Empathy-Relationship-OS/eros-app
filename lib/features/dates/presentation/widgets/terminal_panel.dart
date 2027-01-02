@@ -5,6 +5,7 @@ import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/core/time/server_clock_provider.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/safety/data/models/safety_models.dart';
 import 'package:eros_app/features/safety/presentation/widgets/safety_copy.dart';
 
@@ -46,8 +47,9 @@ class TerminalPanel extends ConsumerWidget {
     switch (state) {
       case DateState.completed:
         return (
-          heading: 'You met!',
-          body: 'Hope it went well.',
+          // The "After your date" section on the screen above says what's next.
+          heading: refundUnderReview ? DatesCopy.completedHeading : '',
+          body: '',
           showButton: true,
         );
 
@@ -91,11 +93,12 @@ class TerminalPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Heading
-          Text(
-            content.heading,
-            style: textTheme.headlineMedium,
-            textAlign: TextAlign.center,
-          ),
+          if (content.heading.isNotEmpty)
+            Text(
+              content.heading,
+              style: textTheme.headlineMedium,
+              textAlign: TextAlign.center,
+            ),
 
           if (body.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -108,9 +111,14 @@ class TerminalPanel extends ConsumerWidget {
           ],
 
           // Back to dates button (for completed and expired)
-          if (content.showButton && onBackToDates != null) ...[
-            const SizedBox(height: 20),
-            AppButton(label: 'Back to dates', onPressed: onBackToDates),
+          // Not while the "After your date" section needs the room: the arrow at the top goes back too.
+          if (content.showButton && onBackToDates != null && !(state == DateState.completed && canReport)) ...[
+            if (content.heading.isNotEmpty) const SizedBox(height: 20),
+            AppButton(
+              label: DatesCopy.terminalBackButton,
+              kind: state == DateState.completed ? AppButtonKind.secondary : AppButtonKind.primary,
+              onPressed: onBackToDates,
+            ),
           ],
 
           if (canReport) ...[
@@ -121,9 +129,6 @@ class TerminalPanel extends ConsumerWidget {
               child: const Text(SafetyCopy.report),
             ),
           ],
-
-          // TODO(feedback): Add post-date feedback flow for completed state
-          // This is out of MVP scope per UI-10 requirements
         ],
       ),
     );

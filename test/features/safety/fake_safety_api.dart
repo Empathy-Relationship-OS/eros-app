@@ -30,6 +30,9 @@ class FakeSafetyApi implements ApiClient {
   /// When set, every S3 upload waits for it, so a test can hold an upload in flight.
   Completer<void>? uploadGate;
 
+  /// When set, every POST waits for it, so a test can hold one in flight.
+  Completer<void>? gate;
+
   static Map<String, Object> defaultResponses() => {
         'GET /safety/reasons': safetyFixture('reasons'),
         'POST /dates/7/report/evidence-url': safetyFixture('evidence_url'),
@@ -61,8 +64,19 @@ class FakeSafetyApi implements ApiClient {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     Options? options,
+  }) async {
+    if (gate != null) await gate!.future;
+    return _answer<T>('POST', path, data);
+  }
+
+  @override
+  Future<T> delete<T>(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
   }) async =>
-      _answer<T>('POST', path, data);
+      _answer<T>('DELETE', path, data);
 
   @override
   Future<void> uploadToS3({
