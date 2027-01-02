@@ -99,13 +99,16 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ),
             ),
 
-            // Transaction List
+            // Transaction List. With nothing to list, the rest of the screen is filled and no more, so
+            // the balance and the button to add tokens can't be scrolled away.
             if (historyState.isLoading && !historyState.hasTransactions)
               const SliverFillRemaining(
+                hasScrollBody: false,
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (historyState.hasError && !historyState.hasTransactions)
               SliverFillRemaining(
+                hasScrollBody: false,
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -135,6 +138,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               )
             else if (!historyState.hasTransactions)
               SliverFillRemaining(
+                hasScrollBody: false,
                 child: Center(
                   child: Text(
                     'No transactions yet',
@@ -187,9 +191,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ),
 
             // Bottom padding
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 100),
-            ),
+            if (historyState.hasTransactions)
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 100),
+              ),
           ],
         ),
       ),
