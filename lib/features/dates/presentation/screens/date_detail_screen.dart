@@ -442,7 +442,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   static double _panelHeight(DateState state) => switch (state) {
         DateState.awaitingPresenceConfirmation => 260,
         DateState.awaitingAvailability => 200,
-        DateState.completed => 160,
+        DateState.completed => 100,
         _ => 120,
       };
 

@@ -111,7 +111,8 @@ class TerminalPanel extends ConsumerWidget {
           ],
 
           // Back to dates button (for completed and expired)
-          if (content.showButton && onBackToDates != null) ...[
+          // Not while the "After your date" section needs the room: the arrow at the top goes back too.
+          if (content.showButton && onBackToDates != null && !(state == DateState.completed && canReport)) ...[
             if (content.heading.isNotEmpty) const SizedBox(height: 20),
             AppButton(
               label: DatesCopy.terminalBackButton,

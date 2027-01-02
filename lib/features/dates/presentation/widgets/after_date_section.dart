@@ -139,7 +139,7 @@ class AfterDateSection extends ConsumerWidget {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: () => _stopSharing(context, ref),
-            style: AppTheme.quietLink,
+            style: AppTheme.quietLink.copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.zero)),
             child: const Text(DatesCopy.shareStop),
           ),
         ),

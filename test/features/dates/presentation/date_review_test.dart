@@ -233,7 +233,7 @@ void main() {
   testWidgets('a server without reviews shows a finished date as before', (tester) async {
     await pumpFinished(tester, review: const NotFoundException('no route'));
     expect(find.text(DatesCopy.afterDateTitle), findsNothing);
-    expect(find.text(DatesCopy.terminalBackButton), findsOneWidget);
+    expect(find.text(SafetyCopy.report), findsOneWidget);
     expect(find.text(DatesCopy.reviewStart), findsNothing);
   });
 
