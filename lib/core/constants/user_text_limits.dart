@@ -20,6 +20,9 @@ class UserTextLimits {
   static const int qaAnswer = 200;
   static const int cancellationReason = 150;
 
+  /// A note about a venue after a date.
+  static const int venueNote = 256;
+
   /// One date chat message (RFC-006 D-20).
   static const int chatMessage = 1000;
 

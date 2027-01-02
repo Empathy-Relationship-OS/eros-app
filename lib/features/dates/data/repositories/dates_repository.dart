@@ -3,6 +3,7 @@ import 'package:eros_app/core/network/api_client.dart';
 import 'package:eros_app/core/network/api_endpoints.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/features/dates/data/models/date_review.dart';
 
 /// Repository for date-related API operations
 class DatesRepository {
@@ -333,6 +334,42 @@ class DatesRepository {
     } on ApiException catch (e) {
       _logger.e('🚨 Failed to get venue details', error: e);
       rethrow;
+    }
+  }
+
+  /// The viewer's own review of a date. Never says whether the partner has answered.
+  Future<DateReview> getReview(String dateId) async {
+    try {
+      final response = await _apiClient.get<Map<String, dynamic>>(ApiEndpoints.dates.review(dateId));
+      return DateReview.fromJson(response);
+    } on ApiException catch (e) {
+      _logger.e('🚨 Failed to get review', error: e);
+      rethrow;
+    }
+  }
+
+  /// Say how a finished date went, once. [venue] only goes with [DateOutcome.met].
+  ///
+  /// Throws [ConflictException] if they've already reviewed it, or it ended too long ago (409).
+  Future<DateReview> submitReview(String dateId, DateOutcome outcome, {VenueRating? venue}) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        ApiEndpoints.dates.review(dateId),
+        data: {'outcome': enumToWire(outcome), 'venue': ?venue?.toJson()},
+      );
+      return DateReview.fromJson(response);
+    } on ApiException catch (e) {
+      _logger.e('🚨 Failed to submit review', error: e);
+      rethrow;
+    }
+  }
+
+  /// Count that they opened the venue's Google review page. Never throws: it's only a count.
+  Future<void> googleReviewOpened(String dateId) async {
+    try {
+      await _apiClient.post<void>(ApiEndpoints.dates.googleReviewOpened(dateId));
+    } on ApiException catch (e) {
+      _logger.w('⚠️  Google review tap not counted: ${e.message}');
     }
   }
 }

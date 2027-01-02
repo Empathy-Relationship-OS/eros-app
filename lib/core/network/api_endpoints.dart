@@ -158,6 +158,12 @@ class _DatesEndpoints {
 
   /// GET /dates/{dateId}/venue-details - Get venue public info
   String getVenueDetails(String dateId) => '/dates/$dateId/venue-details';
+
+  /// GET, POST /dates/{dateId}/review - The viewer's review of a finished date
+  String review(String dateId) => '/dates/$dateId/review';
+
+  /// POST /dates/{dateId}/review/google-opened - They opened the venue's Google review page
+  String googleReviewOpened(String dateId) => '/dates/$dateId/review/google-opened';
 }
 
 // ====================

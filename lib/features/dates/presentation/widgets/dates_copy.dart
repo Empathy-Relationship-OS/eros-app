@@ -1,3 +1,5 @@
+import 'package:eros_app/core/constants/support_contact.dart';
+import 'package:eros_app/features/dates/data/models/date_review.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
 
 /// Centralized copy for all date-related UI strings
@@ -430,9 +432,8 @@ class DatesCopy {
   // TERMINAL PANELS (UI-10)
   // ====================
 
-  static const String completedHeading = 'You met!';
-
-  static const String completedBody = 'We hope it went well.';
+  /// A date finishes when its time is over, whoever came, so this never says they met.
+  static const String completedHeading = 'Your date has finished';
 
   static const String cancelledHeading = 'This date was cancelled';
 
@@ -445,6 +446,69 @@ class DatesCopy {
       'This can happen when times don\'t overlap, a deadline passes, or no venue was available. Don\'t worry, any deposit has been fully refunded.';
 
   static const String terminalBackButton = 'Back to dates';
+
+  // ====================
+  // REVIEW AFTER A DATE
+  // ====================
+
+  static const String reviewHeading = 'How was your date?';
+
+  static const String reviewPrompt = 'Tell us if you met, and how the venue was.';
+
+  static const String reviewStart = 'Leave a review';
+
+  static String reviewPrivate(String partnerName) => '$partnerName won\'t see your answers.';
+
+  static const String reviewOutcomeQuestion = 'Did you both make it?';
+
+  static String reviewOutcome(DateOutcome outcome, String partnerName) => switch (outcome) {
+        DateOutcome.met => 'Yes, we met',
+        DateOutcome.partnerNoShow => '$partnerName didn\'t come',
+        DateOutcome.didNotGo => 'I didn\'t go',
+      };
+
+  static String reviewVenueQuestion(String venueName) => 'How was $venueName?';
+
+  static const String reviewOverall = 'Overall';
+  static const String reviewAtmosphere = 'Atmosphere';
+  static const String reviewValue = 'Value';
+  static const String reviewGoAgain = 'Would you go again?';
+  static const String reviewYes = 'Yes';
+  static const String reviewNo = 'No';
+  static const String reviewNoteHint = 'Anything else about the venue? (optional)';
+
+  static const String reviewNotePrivacy =
+      'Our team reads this. We may share it with the venue, without your name.';
+
+  static const String reviewSend = 'Send';
+  static const String reviewSkipVenue = 'Skip rating the venue';
+  static const String reviewDone = 'Done';
+  static const String reviewOnGoogle = 'Review on Google';
+
+  static const String reviewChooseOutcome = 'Choose what happened first.';
+  static const String reviewVenueIncomplete = 'Rate everything about the venue, or skip it.';
+  static const String reviewFailed = 'We couldn\'t send your review. Please try again.';
+  static const String reviewClosed = 'This date can\'t be reviewed any more.';
+
+  /// What a saved review is answered with, in the sheet and afterwards on the date.
+  ///
+  /// The Google line asks for an honest review, and is the same whatever they rated the venue. The
+  /// no-show line promises nothing about the deposit: the team looks into each one.
+  static ({String heading, String? body}) reviewThanks(DateReview review, {required String? venueName}) =>
+      switch (review.outcome) {
+        DateOutcome.partnerNoShow => (
+            heading: 'We\'re sorry that happened',
+            body: 'Our team will look into it. For anything about your deposit, email '
+                '${SupportContact.email}.',
+          ),
+        DateOutcome.met when review.googleReviewUrl != null => (
+            heading: 'Thanks for your review',
+            body: 'You can also leave ${venueName ?? 'the venue'} an honest review on Google. '
+                'It\'s public, under your Google name.',
+          ),
+        DateOutcome.met => (heading: 'Thanks for your review', body: null),
+        DateOutcome.didNotGo || null => (heading: 'Thanks for telling us', body: null),
+      };
 
   // ====================
   // MATCH HANDOFF (UI-11)

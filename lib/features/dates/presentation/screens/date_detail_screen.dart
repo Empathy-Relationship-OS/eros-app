@@ -429,6 +429,7 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
   static double _panelHeight(DateState state) => switch (state) {
         DateState.awaitingPresenceConfirmation => 260,
         DateState.awaitingAvailability => 200,
+        DateState.completed => 300,
         _ => 120,
       };
 
@@ -509,6 +510,13 @@ class _DateDetailScreenState extends ConsumerState<DateDetailScreen> with RouteA
           state: dateDetail.state,
           finishedAt: dateDetail.updatedAt,
           refundUnderReview: dateDetail.yourRefundUnderReview,
+          review: dateDetail.youReported
+              ? null
+              : (
+                  dateId: widget.dateId,
+                  partnerName: dateDetail.partnerName,
+                  venueName: dateDetail.venueName,
+                ),
           // Once reported, there's nothing more to report: the backend would answer 409.
           onReport: dateDetail.youReported
               ? null

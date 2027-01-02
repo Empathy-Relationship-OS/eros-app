@@ -5,6 +5,10 @@ import 'package:eros_app/core/theme/app_theme.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/core/time/server_clock_provider.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
+import 'package:eros_app/features/dates/presentation/providers/date_review_provider.dart';
+import 'package:eros_app/features/dates/presentation/screens/date_review_sheet.dart';
+import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
+import 'package:eros_app/features/dates/presentation/widgets/google_review_button.dart';
 import 'package:eros_app/features/safety/data/models/safety_models.dart';
 import 'package:eros_app/features/safety/presentation/widgets/safety_copy.dart';
 
@@ -13,6 +17,7 @@ import 'package:eros_app/features/safety/presentation/widgets/safety_copy.dart';
 /// Per UI-10: Shows different heading and body for each terminal state.
 /// Per CH-F5: shows the held-deposit copy when [refundUnderReview], and a "Report" link for
 /// 30 days after [finishedAt], by `ServerClock`.
+/// A completed date asks for a [review], then offers the venue's Google review page.
 class TerminalPanel extends ConsumerWidget {
   final DateState state;
   final VoidCallback? onBackToDates;
@@ -27,6 +32,9 @@ class TerminalPanel extends ConsumerWidget {
   /// Opens the report sheet. The link shows only with [finishedAt], inside the report window.
   final VoidCallback? onReport;
 
+  /// The date to offer a review of, for a completed date. Null once they've reported it.
+  final ({String dateId, String partnerName, String? venueName})? review;
+
   const TerminalPanel({
     super.key,
     required this.state,
@@ -34,6 +42,7 @@ class TerminalPanel extends ConsumerWidget {
     this.finishedAt,
     this.refundUnderReview = false,
     this.onReport,
+    this.review,
   });
 
   bool _canReport(DateTime now) {
@@ -46,8 +55,8 @@ class TerminalPanel extends ConsumerWidget {
     switch (state) {
       case DateState.completed:
         return (
-          heading: 'You met!',
-          body: 'Hope it went well.',
+          heading: DatesCopy.completedHeading,
+          body: '',
           showButton: true,
         );
 
@@ -79,7 +88,21 @@ class TerminalPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = _getContent();
-    final body = refundUnderReview ? SafetyCopy.depositOnHold : content.body;
+    // Left out while it loads and if it can't be read: the date has still finished.
+    final target = state == DateState.completed && !refundUnderReview ? review : null;
+    final answer = target == null ? null : ref.watch(dateReviewProvider(target.dateId)).valueOrNull;
+    final canReview = answer != null && answer.canReview;
+    final thanks = answer?.outcome == null
+        ? null
+        : DatesCopy.reviewThanks(answer!, venueName: target!.venueName);
+    final googleUrl = answer?.googleReviewUrl;
+
+    final heading = canReview ? DatesCopy.reviewHeading : thanks?.heading ?? content.heading;
+    final body = refundUnderReview
+        ? SafetyCopy.depositOnHold
+        : canReview
+            ? DatesCopy.reviewPrompt
+            : thanks?.body ?? content.body;
     final canReport = _canReport(ref.watch(serverClockProvider).now());
 
     final textTheme = Theme.of(context).textTheme;
@@ -92,7 +115,7 @@ class TerminalPanel extends ConsumerWidget {
         children: [
           // Heading
           Text(
-            content.heading,
+            heading,
             style: textTheme.headlineMedium,
             textAlign: TextAlign.center,
           ),
@@ -107,10 +130,30 @@ class TerminalPanel extends ConsumerWidget {
             ),
           ],
 
+          if (canReview) ...[
+            const SizedBox(height: 20),
+            AppButton(
+              label: DatesCopy.reviewStart,
+              onPressed: () => showDateReviewSheet(
+                context,
+                dateId: target!.dateId,
+                partnerName: target.partnerName,
+                venueName: target.venueName,
+              ),
+            ),
+          ] else if (googleUrl != null) ...[
+            const SizedBox(height: 20),
+            GoogleReviewButton(dateId: target!.dateId, url: googleUrl),
+          ],
+
           // Back to dates button (for completed and expired)
           if (content.showButton && onBackToDates != null) ...[
-            const SizedBox(height: 20),
-            AppButton(label: 'Back to dates', onPressed: onBackToDates),
+            SizedBox(height: canReview || googleUrl != null ? 8 : 20),
+            AppButton(
+              label: DatesCopy.terminalBackButton,
+              kind: canReview || googleUrl != null ? AppButtonKind.secondary : AppButtonKind.primary,
+              onPressed: onBackToDates,
+            ),
           ],
 
           if (canReport) ...[
@@ -121,9 +164,6 @@ class TerminalPanel extends ConsumerWidget {
               child: const Text(SafetyCopy.report),
             ),
           ],
-
-          // TODO(feedback): Add post-date feedback flow for completed state
-          // This is out of MVP scope per UI-10 requirements
         ],
       ),
     );
