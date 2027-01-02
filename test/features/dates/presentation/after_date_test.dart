@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:eros_app/core/navigation/app_navigator.dart';
 import 'package:eros_app/core/network/exceptions/api_exception.dart';
 import 'package:eros_app/features/date_preferences/presentation/providers/date_preferences_prompt_providers.dart';
+import 'package:eros_app/features/dates/data/models/date_review.dart';
 import 'package:eros_app/features/dates/presentation/screens/date_detail_screen.dart';
+import 'package:eros_app/features/dates/presentation/screens/date_history_screen.dart';
 import 'package:eros_app/features/dates/presentation/screens/dates_screen.dart';
+import 'package:eros_app/features/dates/presentation/widgets/after_date_prompt_card.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/profile/data/repositories/profile_repository.dart';
 import 'package:eros_app/features/profile/domain/models/my_profile.dart';
@@ -221,12 +224,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('the Dates tab', () {
-    Map<String, dynamic> row({String state = 'COMPLETED', Duration ago = const Duration(days: 1)}) => {
-          'dateId': 7,
-          'matchId': 1007,
-          'partnerId': 'user2',
-          'partnerName': 'Sam',
+  group('several dates waiting', () {
+    Map<String, dynamic> row(
+      int id,
+      String name, {
+      String state = 'COMPLETED',
+      Duration ago = const Duration(days: 1),
+      bool? canReview = true,
+    }) =>
+        {
+          'dateId': id,
+          'matchId': 1000 + id,
+          'partnerId': 'user$id',
+          'partnerName': name,
           'partnerThumbnailUrl': null,
           'state': state,
           'createdAt': '2026-10-20T10:00:00Z',
@@ -234,65 +244,103 @@ void main() {
           'venueName': 'The Ivy',
           'activityName': 'Dinner',
           'verificationRequired': false,
+          'canReview': ?canReview,
         };
 
-    Future<void> pumpTab(
-      WidgetTester tester, {
-      required Map<String, dynamic> past,
-      bool canReview = true,
-      bool youReported = false,
-    }) async {
+    final sam = row(7, 'Sam', ago: const Duration(days: 1));
+    final alex = row(8, 'Alex', ago: const Duration(days: 3));
+    final jo = row(9, 'Jo', ago: const Duration(days: 5));
+
+    Future<void> pump(WidgetTester tester, List<Map<String, dynamic>> past, {Widget home = const DatesScreen()}) async {
       profiles = _FakeProfiles();
-      api = wallApi(date: finished(youReported: youReported))
+      api = wallApi(date: finished())
         ..responses['GET /dates?filter=active'] = <Object>[]
-        ..responses['GET /dates?filter=past'] = [past]
-        ..responses['GET /dates/7/review'] = _review(canReview: canReview);
+        ..responses['GET /dates?filter=cancelled'] = <Object>[]
+        ..responses['GET /dates?filter=past'] = past
+        ..responses['GET $_contactPath'] = _contact()
+        ..responses['GET /dates/7/review'] = _review(canReview: true);
       tallScreen(tester);
       await tester.pumpWidget(ProviderScope(
         overrides: [...overrides(), showDatePreferencesCardProvider.overrideWithValue(false)],
         child: MaterialApp(
           navigatorObservers: [appPageRouteObserver],
           onGenerateRoute: (settings) => MaterialPageRoute<void>(
-            builder: (_) => Scaffold(appBar: AppBar(), body: Text('date ${settings.arguments}')),
+            builder: (_) => DateDetailScreen(dateId: settings.arguments! as String),
           ),
-          home: const DatesScreen(),
+          home: home,
         ),
       ));
       await tester.pumpAndSettle();
     }
 
-    final prompt = find.text(DatesCopy.afterDatePromptTitle('Sam'));
+    Finder prompt(String name) => find.text(DatesCopy.afterDatePromptTitle(name));
 
-    testWidgets('asks about a recent date, opens it, and stops once it\'s reviewed', (tester) async {
-      await pumpTab(tester, past: row());
-      await tester.tap(prompt);
-      await tester.pumpAndSettle();
-      expect(find.text('date 7'), findsOneWidget);
-
-      api.responses['GET /dates/7/review'] = _review(outcome: 'MET');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(prompt, findsNothing);
-    });
-
-    testWidgets('can be closed', (tester) async {
-      await pumpTab(tester, past: row());
-      await tester.tap(find.byTooltip(DatesCopy.afterDatePromptClose));
-      await tester.pumpAndSettle();
-      expect(prompt, findsNothing);
-    });
-
-    testWidgets('leaves everything else alone', (tester) async {
-      for (final pump in [
-        () => pumpTab(tester, past: row(ago: const Duration(days: 8))),
-        () => pumpTab(tester, past: row(state: 'CANCELLED')),
-        () => pumpTab(tester, past: row(), canReview: false),
-        () => pumpTab(tester, past: row(), youReported: true),
-      ]) {
-        await pump();
-        expect(prompt, findsNothing);
-        await tester.pumpWidget(const SizedBox());
+    testWidgets('they stack: the latest is on top, and closing it brings up the next', (tester) async {
+      await pump(tester, [jo, sam, alex]);
+      final height = tester.getSize(find.byType(AfterDatePromptCard)).height;
+      for (final (name, waiting) in [('Sam', 2), ('Alex', 1), ('Jo', 0)]) {
+        expect(prompt(name), findsOneWidget);
+        expect(find.textContaining('How was your date with'), findsOneWidget, reason: 'one at a time');
+        expect(find.text(DatesCopy.afterDatePromptBody(waiting: waiting)), findsOneWidget);
+        await tester.tap(find.byTooltip(DatesCopy.afterDatePromptClose));
+        await tester.pumpAndSettle();
       }
+      expect(find.textContaining('How was your date with'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, [sam]);
+      expect(height - tester.getSize(find.byType(AfterDatePromptCard)).height, lessThan(20));
+    });
+
+    testWidgets('reviewing the top one brings up the next', (tester) async {
+      await pump(tester, [sam, alex]);
+      await tester.tap(prompt('Sam'));
+      await tester.pumpAndSettle();
+      await tapText(tester, DatesCopy.reviewStart);
+      await tapText(tester, DatesCopy.reviewOutcome(DateOutcome.didNotGo, 'Sam'));
+      final saved = _review(outcome: 'DID_NOT_GO');
+      api.responses['POST /dates/7/review'] = saved;
+      api.responses['GET /dates/7/review'] = saved;
+      api.responses['GET /dates?filter=past'] = [row(7, 'Sam', canReview: false), alex];
+      await tapText(tester, DatesCopy.reviewSend);
+      await tapText(tester, DatesCopy.reviewDone);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(prompt('Sam'), findsNothing);
+      expect(prompt('Alex'), findsOneWidget);
+    });
+
+    testWidgets('only asks about the last week, and only what can be reviewed', (tester) async {
+      await pump(tester, [
+        row(1, 'Old', ago: const Duration(days: 8)),
+        row(2, 'Reviewed', canReview: false),
+        row(3, 'Older server', canReview: null),
+      ]);
+      expect(find.textContaining('How was your date with'), findsNothing);
+    });
+
+    testWidgets('History marks each one until it\'s reviewed, after the week too', (tester) async {
+      await pump(
+        tester,
+        [row(7, 'Sam', ago: const Duration(days: 20)), row(8, 'Alex', canReview: false)],
+        home: const DateHistoryScreen(),
+      );
+      expect(find.text(DatesCopy.reviewStart), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+
+      await tester.tap(find.text('Sam'));
+      await tester.pumpAndSettle();
+      await tapText(tester, DatesCopy.reviewStart);
+      await tapText(tester, DatesCopy.reviewOutcome(DateOutcome.didNotGo, 'Sam'));
+      final saved = _review(outcome: 'DID_NOT_GO');
+      api.responses['POST /dates/7/review'] = saved;
+      api.responses['GET /dates/7/review'] = saved;
+      api.responses['GET /dates?filter=past'] = [row(7, 'Sam', canReview: false), row(8, 'Alex', canReview: false)];
+      await tapText(tester, DatesCopy.reviewSend);
+      await tapText(tester, DatesCopy.reviewDone);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.text('Completed'), findsNWidgets(2));
     });
   });
 }

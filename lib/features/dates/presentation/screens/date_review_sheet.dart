@@ -8,6 +8,7 @@ import 'package:eros_app/core/utils/user_text.dart';
 import 'package:eros_app/core/widgets/app_button.dart';
 import 'package:eros_app/features/dates/data/models/date_review.dart';
 import 'package:eros_app/features/dates/presentation/providers/date_review_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
 import 'package:eros_app/features/dates/presentation/widgets/dates_copy.dart';
 import 'package:eros_app/features/dates/presentation/widgets/google_review_button.dart';
@@ -114,12 +115,12 @@ class _DateReviewSheetState extends ConsumerState<DateReviewSheet> {
     final container = ProviderScope.containerOf(context, listen: false);
     try {
       final saved = await container.read(datesRepositoryProvider).submitReview(widget.dateId, outcome, venue: rating);
-      container.invalidate(dateReviewProvider(widget.dateId));
+      _refresh(container);
       if (!mounted) return;
       setState(() => _saved = saved);
     } on ConflictException {
       // Already reviewed on another phone, or too long ago. The date screen shows which.
-      container.invalidate(dateReviewProvider(widget.dateId));
+      _refresh(container);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
@@ -129,6 +130,12 @@ class _DateReviewSheetState extends ConsumerState<DateReviewSheet> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// Reads the review again on the date, and takes it off History and the Dates tab.
+  void _refresh(ProviderContainer container) {
+    container.invalidate(dateReviewProvider(widget.dateId));
+    if (container.exists(pastDatesProvider)) container.read(pastDatesProvider.notifier).refresh();
   }
 
   @override

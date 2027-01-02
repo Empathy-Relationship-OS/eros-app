@@ -452,7 +452,11 @@ class DatesCopy {
   // ====================
 
   static String afterDatePromptTitle(String partnerName) => 'How was your date with $partnerName?';
-  static const String afterDatePromptBody = 'Share your number, or leave a review.';
+
+  /// [waiting] is how many more dates are in the stack behind this one.
+  static String afterDatePromptBody({required int waiting}) =>
+      'Share your number, or leave a review.${waiting == 0 ? '' : ' $waiting more after this.'}';
+
   static const String afterDatePromptClose = 'Close';
 
   static const String afterDateTitle = 'After your date';

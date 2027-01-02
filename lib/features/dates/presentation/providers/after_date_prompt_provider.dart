@@ -1,31 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:eros_app/core/network/api_endpoints.dart';
 import 'package:eros_app/core/time/server_clock_provider.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
-import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
+import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
 
-/// How long after a date the Dates tab asks about it.
+/// How long after a date the Dates tab asks about it. History marks it for as long as it can be
+/// reviewed, which is longer.
 const afterDatePromptWindow = Duration(days: 7);
 
-/// The viewer's latest finished date, while the Dates tab should ask how it went: in the last
-/// [afterDatePromptWindow], not reviewed, and not one they reported. Null otherwise.
+/// The finished dates the Dates tab asks about, newest first: in the last [afterDatePromptWindow],
+/// waiting for the viewer's review, and not closed.
 ///
-/// A finished date is only in History, so without this nobody would find what comes after it.
-final afterDatePromptProvider = FutureProvider.autoDispose<DateSummary?>((ref) async {
-  final repository = ref.watch(datesRepositoryProvider);
+/// Reads the same list as History, so the two always agree.
+final afterDatePromptsProvider = Provider<List<DateSummary>>((ref) {
   final since = ref.watch(serverClockProvider).now().subtract(afterDatePromptWindow);
-  final finished = [
-    for (final date in await repository.fetchDates(filter: DateListFilter.past))
-      if (date.state == DateState.completed && (date.scheduledStart?.isAfter(since) ?? false)) date,
+  final closed = ref.watch(afterDatePromptClosedProvider);
+  return [
+    for (final date in ref.watch(pastDatesProvider).dates)
+      if (date.canReview && (date.scheduledStart?.isAfter(since) ?? false) && !closed.contains(date.dateId)) date,
   ]..sort((a, b) => b.scheduledStart!.compareTo(a.scheduledStart!));
-  if (finished.isEmpty) return null;
-
-  final latest = finished.first;
-  final dateId = latest.dateId.toString();
-  if (!(await repository.getReview(dateId)).canReview) return null;
-  final detail = await repository.getDateById(dateId);
-  return detail == null || detail.youReported ? null : latest;
 });
 
-/// The dates whose prompt was closed. Only until the app restarts: it stops by itself within a week.
+/// The dates whose card was closed. Only until the app restarts: each stops by itself within a week.
 final afterDatePromptClosedProvider = StateProvider<Set<int>>((ref) => const {});

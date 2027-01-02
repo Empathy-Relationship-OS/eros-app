@@ -4,7 +4,6 @@ import 'package:eros_app/core/auth/auth_service.dart';
 import 'package:eros_app/core/navigation/app_navigator.dart';
 import 'package:eros_app/features/date_preferences/presentation/widgets/date_preferences_prompts.dart';
 import 'package:eros_app/features/dates/data/models/date_models.dart';
-import 'package:eros_app/features/dates/presentation/providers/after_date_prompt_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_list_provider.dart';
 import 'package:eros_app/features/dates/presentation/providers/dates_repository_provider.dart';
 import 'package:eros_app/features/dates/presentation/widgets/after_date_prompt_card.dart';
@@ -22,7 +21,7 @@ import 'package:eros_app/features/dates/presentation/screens/date_history_screen
 /// - Active dates: List of date cards
 /// - History icon in app bar (clock arrow) pushes to history screen
 /// - "How Muse works" link below cards
-/// - "How was your date with Sam?" on top for a week after a date
+/// - "How was your date with Sam?" on top for a week after a date, stacked if there are several
 /// - "Tell us what dates you like" card on top while date preferences aren't set (RFC-005 §6.3)
 class DatesScreen extends ConsumerStatefulWidget {
   const DatesScreen({super.key});
@@ -57,7 +56,7 @@ class _DatesScreenState extends ConsumerState<DatesScreen> with RouteAware {
   @override
   void didPopNext() {
     ref.read(activeDatesProvider.notifier).refresh();
-    ref.invalidate(afterDatePromptProvider);
+    ref.read(pastDatesProvider.notifier).refresh();
   }
 
   @override
@@ -92,8 +91,10 @@ class _DatesScreenState extends ConsumerState<DatesScreen> with RouteAware {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
-                  ref.invalidate(afterDatePromptProvider);
-                  await ref.read(activeDatesProvider.notifier).refresh();
+                  await Future.wait([
+                    ref.read(activeDatesProvider.notifier).refresh(),
+                    ref.read(pastDatesProvider.notifier).refresh(),
+                  ]);
                 },
                 child: _buildBody(context, activeDatesState, authService, ref),
               ),

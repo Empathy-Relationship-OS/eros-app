@@ -27,6 +27,10 @@ class _DateHistoryScreenState extends ConsumerState<DateHistoryScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    // The list is kept between visits, and a date may have finished since.
+    Future.microtask(() {
+      if (mounted) ref.read(pastDatesProvider.notifier).refresh();
+    });
   }
 
   @override
@@ -222,12 +226,13 @@ class _HistoryDateRow extends StatelessWidget {
 
   Widget _buildStatePill(TextTheme textTheme) {
     final (pillText, tone) = _getStatePill();
+    final color = tone == 'action' ? AppColors.primaryTint : AppColors.surfaceMuted;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        color: AppColors.surfaceMuted,
+        color: color,
       ),
       child: Text(
         pillText,
@@ -239,7 +244,7 @@ class _HistoryDateRow extends StatelessWidget {
   (String, String) _getStatePill() {
     switch (date.state) {
       case DateState.completed:
-        return ('Completed', 'neutral');
+        return date.canReview ? (DatesCopy.reviewStart, 'action') : ('Completed', 'neutral');
       case DateState.cancelled:
         return ('Cancelled', 'muted');
       case DateState.expired:
@@ -251,6 +256,8 @@ class _HistoryDateRow extends StatelessWidget {
 
   Color _getToneColor(String tone) {
     switch (tone) {
+      case 'action':
+        return AppColors.primaryDeep;
       case 'neutral':
         return AppColors.textPrimary;
       case 'muted':
